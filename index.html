@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en" style="background:#000;color:#fff">
+<head><meta name="mrbd-web-app-capable" content="yes">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#000000" />
+<link rel="icon" href="data:," />
+<title>EaseLife Fall Detection</title>
+<script>
+  /* Glasses-webview safety net: never leave a blank white screen.
+     Any startup error is shown on a dark banner the wearer can read. */
+  window.__easelifeBooted = false;
+  window.__easelifeShowError = function (msg) {
+    try {
+      var box = document.getElementById("error-box");
+      if (!box) return;
+      box.textContent = "EaseLife hit a problem: " + msg + "  (tap to dismiss)";
+      box.style.display = "block";
+    } catch (e) {}
+  };
+  window.onerror = function (message) {
+    window.__easelifeShowError(String(message || "unknown error"));
+    return false;
+  };
+  if (window.addEventListener) {
+    window.addEventListener("unhandledrejection", function (e) {
+      window.__easelifeShowError(String((e && e.reason) || "unknown error"));
+    });
+  }
+  window.setTimeout(function () {
+    if (!window.__easelifeBooted) {
+      window.__easelifeShowError("the app did not finish starting. Close it and open it again; if it stays like this, re-add the web app link.");
+    }
+  }, 6000);
+</script>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<style>
+  :root{
+    --bg:#000; --panel:#07130e; --panel2:#0b2017; --line:#1e4a36;
+    --ink:#f4fff8; --muted:#b9d8c6; --mint:#63ffb0; --teal:#2ee6c8;
+    --amber:#ffd23f; --red:#ff5a5a; --focus:#ffe45e;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:#000;color:#f4fff8;color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    display:flex;align-items:center;justify-content:center;
+  }
+  /* 600 x 600 additive-display stage; fills the glasses, frames on desktop */
+  .stage{
+    width:100%;max-width:600px;height:100%;max-height:600px;
+    width:min(100vw,600px);height:min(100vh,600px);height:min(100dvh,600px);
+    background:#000;background:var(--bg);position:relative;overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  @media (min-width:640px) and (min-height:640px){
+    .stage{border:2px solid var(--line);border-radius:28px}
+  }
+  .screen{
+    flex:1;overflow-y:auto;overflow-x:hidden;
+    padding:18px 24px 12px;scrollbar-width:none;
+  }
+  .screen::-webkit-scrollbar{display:none}
+  .screen[hidden]{display:none}
+
+  .brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .brand h1{font-size:27px;margin:0;letter-spacing:.2px}
+  .brand h1 span{color:var(--mint)}
+  .proto{
+    font-size:14px;font-weight:700;color:#000;background:var(--amber);
+    border-radius:999px;padding:4px 12px;white-space:nowrap;
+  }
+  .status{
+    margin:10px 0 2px;font-size:21px;font-weight:700;line-height:1.25;
+    display:flex;align-items:center;gap:12px;
+  }
+  .dot{width:18px;height:18px;border-radius:50%;background:#5a6b61;flex:none}
+  .dot.on{background:var(--mint);box-shadow:0 0 14px var(--mint)}
+  .dot.warn{background:var(--amber);box-shadow:0 0 14px var(--amber)}
+  .sub{color:#b9d8c6;color:var(--muted);font-size:15.5px;line-height:1.35;margin:4px 0 0}
+
+  .readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 4px}
+  .readout{background:#07130e;background:var(--panel);border:1.5px solid #1e4a36;border-color:var(--line);border-radius:14px;padding:9px 10px}
+  .readout .k{font-size:12px;letter-spacing:0;color:var(--muted);font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+  .readout .v{font-size:29px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+  .readout .v small{font-size:15px;color:var(--muted);font-weight:400}
+
+  .stages{display:flex;gap:8px;margin:10px 0 2px}
+  .stage-step{
+    flex:1;text-align:center;font-size:13.5px;font-weight:700;color:var(--muted);
+    border:1.5px solid var(--line);border-radius:12px;padding:7px 2px;background:var(--panel);
+    transition:background .2s,color .2s;
+  }
+  .stage-step.hit{background:var(--mint);color:#00240f;border-color:var(--mint)}
+  .stage-step.now{background:var(--amber);color:#2a1e00;border-color:var(--amber)}
+
+  .menu{display:flex;flex-direction:column;gap:11px;margin-top:14px}
+  #screen-home .menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  #screen-home .menu button{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:74px;font-size:21px}
+  #screen-home .menu button .hint{text-align:left}
+  button{
+    font:inherit;cursor:pointer;color:#f4fff8;color:var(--ink);
+    background:#0b2017;background:var(--panel2);border:2px solid #1e4a36;border-color:var(--line);border-radius:18px;
+    min-height:56px;padding:11px 18px;font-size:20px;font-weight:700;text-align:left;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  }
+  button .hint{font-size:15.5px;font-weight:400;color:var(--muted);text-align:right}
+  button.primary{background:#63ffb0;background:var(--mint);color:#00240f;border-color:#63ffb0;border-color:var(--mint)}
+  button.primary .hint{color:#0a4a28}
+  button.danger{background:#2a0d0d;border-color:#7a2b2b}
+  button:focus{outline:4px solid var(--focus);outline-offset:2px;background:#123626}
+  button.primary:focus{background:#8affc4}
+  button.danger:focus{background:#451414}
+  button:active{transform:translateY(1px)}
+
+  .foot{
+    padding:8px 24px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    color:var(--muted);font-size:13px;line-height:1.45;border-top:1.5px solid #123024;
+  }
+  .foot b{color:var(--ink)}
+
+  h2.screen-title{font-size:30px;margin:0 0 4px}
+  .back-row{margin-top:16px}
+
+  /* Check-in */
+  .checkin{text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:100%}
+  .checkin .q{font-size:56px;font-weight:700;margin:0;line-height:1.1}
+  .checkin .why{font-size:20px;color:var(--muted);margin:14px 0 0;line-height:1.4}
+  .count{font-size:104px;font-weight:700;line-height:1.05;color:var(--amber);font-variant-numeric:tabular-nums;margin:10px 0 2px}
+  .count small{font-size:26px;color:var(--muted)}
+  .bar{height:12px;border-radius:99px;background:#1c2b22;overflow:hidden;margin:8px 0 22px}
+  .bar i{display:block;height:100%;background:var(--amber);border-radius:99px;transition:width 1s linear}
+  .checkin .menu button{justify-content:center;font-size:27px;min-height:76px;text-align:center}
+
+  .alert{text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:100%}
+  .alert .big{font-size:44px;font-weight:700;margin:0;line-height:1.15}
+  .alert .big span{color:var(--amber)}
+  .alert p{font-size:20px;color:var(--muted);line-height:1.5;margin:16px 0}
+  .alert .meta{font-size:17px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin:0 0 20px;line-height:1.55}
+
+  /* Settings */
+  .setting{
+    background:var(--panel);border:1.5px solid var(--line);border-radius:16px;
+    padding:11px 16px;margin-top:10px;
+  }
+  .setting .label{font-size:19px;font-weight:700}
+  .setting .desc{font-size:14px;color:var(--muted);margin-top:2px;line-height:1.3}
+  .stepper{display:flex;align-items:center;gap:12px;margin-top:8px}
+  .stepper button{width:60px;flex:none;justify-content:center;font-size:28px;min-height:50px;padding:4px}
+  .stepper .val{flex:1;text-align:center;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stepper .val small{font-size:18px;color:var(--muted);font-weight:400}
+
+  /* Log */
+  .log-item{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+  .log-item .top{display:flex;justify-content:space-between;gap:10px;font-size:18px;font-weight:700}
+  .log-item .top time{color:var(--muted);font-weight:400;font-size:15.5px;white-space:nowrap}
+  .log-item .detail{font-size:16px;color:var(--muted);margin-top:4px;line-height:1.45}
+  .empty{font-size:19px;color:var(--muted);line-height:1.5;margin-top:18px}
+  .toast{font-size:17px;font-weight:700;color:var(--mint);min-height:24px;margin-top:12px}
+
+  @media (max-width:430px){
+    .stage{height:100%;height:100dvh}
+    .screen{padding:18px 16px 12px}
+    .readouts{grid-template-columns:1fr 1fr}
+    #screen-home .menu{grid-template-columns:1fr}
+    #screen-home .menu button{flex-direction:row;align-items:center;justify-content:space-between;min-height:56px}
+    .brand h1{font-size:25px}
+    .status{font-size:20px}
+    .readout .v{font-size:31px}
+    .checkin .q{font-size:44px}
+    .count{font-size:84px}
+    button{font-size:19px}
+    .foot{padding-left:18px;padding-right:18px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body style="background:#000;color:#fff;margin:0">
+<div id="error-box" role="alert" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:99;background:#2a0d0d;color:#fff;border:2px solid #ff5a5a;border-radius:14px;padding:14px 16px;font-size:17px;line-height:1.4;font-family:system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif"></div>
+<noscript><div style="background:#000;color:#fff;padding:24px;font-size:20px;font-family:system-ui,Roboto,Helvetica,Arial,sans-serif">EaseLife Fall Detection needs JavaScript turned on to run.</div></noscript>
+<div class="stage" id="stage">
+
+  <!-- ============ HOME / MONITOR ============ -->
+  <section class="screen" id="screen-home" aria-label="Monitoring">
+    <div class="brand">
+      <h1>Ease<span>Life</span> Fall Detection</h1>
+      <span class="proto">PROTOTYPE</span>
+    </div>
+
+    <p class="status"><span class="dot" id="status-dot"></span><span id="status-text">Sensors off</span></p>
+    <p class="sub" id="status-sub">Start the glasses sensors, or run a simulation to test the flow.</p>
+
+    <div class="readouts" aria-live="off">
+      <div class="readout"><div class="k">Acceleration</div><div class="v"><span id="r-accel">–</span> <small>g</small></div></div>
+      <div class="readout"><div class="k">Rotation</div><div class="v"><span id="r-gyro">–</span> <small>°/s</small></div></div>
+      <div class="readout"><div class="k">Tilt change</div><div class="v"><span id="r-tilt">–</span> <small>°</small></div></div>
+      <div class="readout"><div class="k">Sample rate</div><div class="v"><span id="r-rate">–</span> <small>Hz</small></div></div>
+    </div>
+
+    <div class="stages" aria-label="Fall detection stages">
+      <div class="stage-step" id="step-1">1 · Rapid motion</div>
+      <div class="stage-step" id="step-2">2 · Impact</div>
+      <div class="stage-step" id="step-3">3 · Tilt change</div>
+      <div class="stage-step" id="step-4">4 · Stillness</div>
+    </div>
+
+    <nav class="menu" aria-label="Main menu">
+      <button class="primary" id="btn-sensors">▶&nbsp; Start sensors <span class="hint" id="sensor-hint">glasses IMU</span></button>
+      <button id="btn-goto-sim">Test simulations <span class="hint">no glasses needed ›</span></button>
+      <button id="btn-goto-log">Event log <span class="hint" id="log-count">0 events ›</span></button>
+      <button id="btn-goto-settings">Settings <span class="hint">thresholds ›</span></button>
+    </nav>
+  </section>
+
+  <!-- ============ SIMULATE ============ -->
+  <section class="screen" id="screen-sim" aria-label="Test simulations" hidden>
+    <h2 class="screen-title">Test simulations</h2>
+    <p class="sub">Synthetic motion is fed through the same detection stages as the real sensors. Watch the stage tracker on the home screen.</p>
+    <nav class="menu" aria-label="Simulations">
+      <button class="primary" id="sim-fall">Simulate a fall <span class="hint">should ask “Are you okay?”</span></button>
+      <button id="sim-sit">Simulate hard sit / bend <span class="hint">should not alert</span></button>
+      <button id="sim-drop">Simulate dropped glasses <span class="hint">may ask — cancel with “I’m okay”</span></button>
+    </nav>
+    <div class="menu back-row"><button data-back>‹ Back</button></div>
+  </section>
+
+  <!-- ============ CHECK-IN ============ -->
+  <section class="screen" id="screen-checkin" aria-label="Check-in" hidden>
+    <div class="checkin">
+      <p class="q">Are you okay?</p>
+      <p class="why">We noticed a possible fall.<br>Choose below, or help will be requested when the timer ends.</p>
+      <div class="count"><span id="count-num">30</span><small> sec</small></div>
+      <div class="bar" aria-hidden="true"><i id="count-bar" style="width:100%"></i></div>
+      <nav class="menu" aria-label="Check-in choices">
+        <button class="primary" id="btn-okay">I’m okay</button>
+        <button class="danger" id="btn-help">I need help</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- ============ ALERT ============ -->
+  <section class="screen" id="screen-alert" aria-label="Alert" hidden>
+    <div class="alert">
+      <p class="big">Alert sent<br><span>(prototype)</span></p>
+      <p id="alert-reason">Help was requested.</p>
+      <div class="meta" id="alert-meta"></div>
+      <p><b>No real carer alert is connected yet.</b><br>This screen only logs the event for development and testing. It is not a medical device and is not medically certified.</p>
+      <nav class="menu"><button class="primary" id="btn-alert-done">Back to monitoring</button></nav>
+    </div>
+  </section>
+
+  <!-- ============ LOG ============ -->
+  <section class="screen" id="screen-log" aria-label="Event log" hidden>
+    <h2 class="screen-title">Event log</h2>
+    <p class="sub">Most recent first. Kept on this device for this session only.</p>
+    <div id="log-list"></div>
+    <p class="toast" id="log-toast" role="status"></p>
+    <nav class="menu" aria-label="Log actions">
+      <button id="btn-copy-log">Copy log as JSON</button>
+      <button id="btn-clear-log">Clear log</button>
+      <button data-back>‹ Back</button>
+    </nav>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="screen" id="screen-settings" aria-label="Settings" hidden>
+    <h2 class="screen-title">Settings</h2>
+    <p class="sub">Use ↑ ↓ to move, Enter to press − / +. Saved on this device.</p>
+
+    <div class="setting">
+      <div class="label">Impact threshold</div>
+      <div class="desc">Acceleration spike that counts as hitting the ground. Lower = more sensitive, more false alarms.</div>
+      <div class="stepper">
+        <button data-adjust="impact,-0.1" aria-label="Decrease impact threshold">−</button>
+        <div class="val"><span id="set-impact">2.5</span> <small>g</small></div>
+        <button data-adjust="impact,0.1" aria-label="Increase impact threshold">+</button>
+      </div>
+    </div>
+
+    <div class="setting">
+      <div class="label">Stillness window</div>
+      <div class="desc">Seconds of little movement after the tilt change before asking “Are you okay?”</div>
+      <div class="stepper">
+        <button data-adjust="stillness,-1" aria-label="Decrease stillness window">−</button>
+        <div class="val"><span id="set-stillness">3</span> <small>sec</small></div>
+        <button data-adjust="stillness,1" aria-label="Increase stillness window">+</button>
+      </div>
+    </div>
+
+    <div class="setting">
+      <div class="label">Check-in countdown</div>
+      <div class="desc">Seconds to answer “Are you okay?” before help is requested automatically.</div>
+      <div class="stepper">
+        <button data-adjust="countdown,-5" aria-label="Decrease check-in countdown">−</button>
+        <div class="val"><span id="set-countdown">30</span> <small>sec</small></div>
+        <button data-adjust="countdown,5" aria-label="Increase check-in countdown">+</button>
+      </div>
+    </div>
+
+    <nav class="menu back-row" aria-label="Settings actions">
+      <button id="btn-reset-settings">Reset to defaults</button>
+      <button data-back>‹ Back</button>
+    </nav>
+  </section>
+
+  <footer class="foot" id="foot">
+    <b>↑ ↓</b> move · <b>Enter</b> select · <b>Esc</b> back — Meta Ray-Ban Display is not sold in Ireland yet; development prototype, not a medical device.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  function nowMs(){
+    try { if (window.performance && performance.now) return performance.now(); } catch(e){}
+    return new Date().getTime();
+  }
+
+  /* ---------- Settings (persisted) ---------- */
+  var DEFAULTS = { impact: 2.5, stillness: 3, countdown: 30 };
+  var LIMITS   = { impact: [1.8, 4.0], stillness: [1, 10], countdown: [10, 60] };
+  var settings = { impact: DEFAULTS.impact, stillness: DEFAULTS.stillness, countdown: DEFAULTS.countdown };
+  try {
+    var saved = JSON.parse(localStorage.getItem("easelife-fall-settings-v1") || "null");
+    if (saved) Object.keys(DEFAULTS).forEach(function(k){
+      if (typeof saved[k] === "number") settings[k] = clamp(k, saved[k]);
+    });
+  } catch(e){}
+  function clamp(k, v){ return Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)); }
+  function saveSettings(){
+    try { localStorage.setItem("easelife-fall-settings-v1", JSON.stringify(settings)); } catch(e){}
+    renderSettings();
+  }
+  function renderSettings(){
+    $("set-impact").textContent = settings.impact.toFixed(1);
+    $("set-stillness").textContent = settings.stillness;
+    $("set-countdown").textContent = settings.countdown;
+  }
+
+  /* ---------- Screen navigation (D-pad friendly) ---------- */
+  var screens = ["home","sim","checkin","alert","log","settings"];
+  var current = "home", navStack = [];
+  function show(name, focusId){
+    screens.forEach(function(s){ $("screen-"+s).hidden = (s !== name); });
+    current = name;
+    $("foot").style.display = (name === "checkin" || name === "alert") ? "none" : "";
+    var target = focusId ? $(focusId) : firstFocusable(name);
+    if (target) setTimeout(function(){
+      try { target.focus({preventScroll:true}); }
+      catch(e){ try { target.focus(); } catch(e2){} }
+    }, 30);
+  }
+  function firstFocusable(name){
+    return $("screen-"+name).querySelector("button:not([disabled])");
+  }
+  function go(name, focusId){
+    navStack.push(current);
+    try { history.pushState({screen:name}, ""); } catch(e){}
+    show(name, focusId);
+  }
+  function back(){
+    if (current === "checkin" || current === "alert") return; // must answer check-in
+    var prev = navStack.pop() || "home";
+    show(prev);
+  }
+  window.addEventListener("popstate", function(){
+    if (current !== "home" && current !== "checkin" && current !== "alert") back();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function(b){
+    b.addEventListener("click", back);
+  });
+
+  /* Arrow-key / Neural Band navigation: move focus, Enter selects (native). */
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); back(); return; }
+    var dirs = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 };
+    if (!(e.key in dirs)) return;
+    e.preventDefault();
+    var items = Array.prototype.filter.call(
+      $("screen-"+current).querySelectorAll("button:not([disabled])"),
+      function(el){ return el.offsetParent !== null; }
+    );
+    if (!items.length) return;
+    var i = items.indexOf(document.activeElement);
+    var next = i === -1 ? items[0] : items[(i + dirs[e.key] + items.length) % items.length];
+    try { next.focus(); } catch(e){}
+    try { next.scrollIntoView({block:"nearest"}); }
+    catch(e){ try { next.scrollIntoView(); } catch(e2){} }
+  });
+
+  /* ---------- Event log (session only) ---------- */
+  var events = [];
+  function logEvent(type, outcome, peakG, peakGyro, source){
+    events.unshift({
+      time: new Date().toISOString(), type: type, outcome: outcome,
+      peakG: round2(peakG), peakGyroDegPerSec: Math.round(peakGyro || 0), source: source
+    });
+    renderLog();
+  }
+  function round2(n){ return Math.round((n||0)*100)/100; }
+  function renderLog(){
+    $("log-count").textContent = events.length + (events.length===1 ? " event ›" : " events ›");
+    var list = $("log-list");
+    if (!events.length){
+      list.innerHTML = '<p class="empty">No events yet. Run a simulation, or start the sensors and move the glasses.</p>';
+      return;
+    }
+    list.innerHTML = events.map(function(ev){
+      var t = new Date(ev.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+      var d = new Date(ev.time).toLocaleDateString([], {day:"numeric",month:"short"});
+      return '<div class="log-item"><div class="top"><span>'+esc(ev.type)+'</span><time>'+d+' '+t+'</time></div>'
+        + '<div class="detail">'+esc(ev.outcome)+' · Peak '+ev.peakG.toFixed(2)+' g · Rotation '+ev.peakGyroDegPerSec+'°/s · '+esc(ev.source)+'</div></div>';
+    }).join("");
+  }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  $("btn-copy-log").addEventListener("click", function(){
+    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", exportedAt:new Date().toISOString(), settings:settings, events:events}, null, 2);
+    function done(ok){ $("log-toast").textContent = ok ? "Log copied as JSON." : "Copy was blocked by the browser."; }
+    var clip = null;
+    try { clip = navigator.clipboard; } catch(e){}
+    if (clip && clip.writeText){
+      clip.writeText(json).then(function(){done(true);}, function(){done(false);});
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = json; document.body.appendChild(ta); ta.select();
+      try { done(document.execCommand("copy")); } catch(e){ done(false); }
+      ta.remove();
+    }
+  });
+  $("btn-clear-log").addEventListener("click", function(){
+    events = []; renderLog(); $("log-toast").textContent = "Log cleared.";
+  });
+
+  /* ---------- Detection state machine ---------- */
+  var det = null;
+  function resetDetector(){
+    det = { state:"idle", candidateStart:0, impactTime:0, tiltTime:0, stillSince:0,
+            preTilt:0, baselineTilt:0, peakG:0, peakGyro:0, source:"sensors", moveSince:0 };
+    setStages(0);
+  }
+  resetDetector();
+
+  function setStages(hit, now){
+    for (var i=1;i<=4;i++){
+      var el = $("step-"+i);
+      el.className = "stage-step" + (i<=hit ? " hit" : (i===now ? " now" : ""));
+    }
+  }
+  function setStatus(text, sub, mode){
+    $("status-text").textContent = text;
+    if (sub != null) $("status-sub").textContent = sub;
+    $("status-dot").className = "dot" + (mode ? " "+mode : "");
+  }
+
+  function processSample(s){
+    /* s: {g, gyro, tilt, source} — tilt = degrees from upright/baseline */
+    updateReadouts(s);
+    if (current === "checkin" || current === "alert") return;
+    var now = nowMs();
+
+    if (det.state === "idle"){
+      if (s.gyro < 25 && Math.abs(s.g-1) < 0.12)
+        det.baselineTilt += (s.tilt - det.baselineTilt) * 0.05;
+      if (s.g >= settings.impact){
+        startCandidate(s, now); registerImpact(s, now);
+      } else if (s.g < 0.5 || s.gyro > 240){
+        startCandidate(s, now);
+      }
+      return;
+    }
+
+    det.peakG = Math.max(det.peakG, s.g);
+    det.peakGyro = Math.max(det.peakGyro, s.gyro);
+
+    if (det.state === "candidate"){
+      if (s.g >= settings.impact) registerImpact(s, now);
+      else if (now - det.candidateStart > 1500){
+        resetDetector();
+        setStatus(monitoringLabel(), "Rapid movement noted, but no impact followed. Still watching.", "on");
+      }
+    }
+    else if (det.state === "impacted"){
+      if (Math.abs(s.tilt - det.preTilt) >= 35 || s.tilt >= 60){
+        det.state = "stillness"; det.tiltTime = now; det.stillSince = 0; det.moveSince = 0;
+        setStages(3, 4);
+        setStatus("Possible fall — checking stillness…",
+          "Impact and tilt change seen. Waiting " + settings.stillness + "s of stillness.", "warn");
+      } else if (now - det.impactTime > 3000){
+        logEvent("Impact, no fall pattern", "No alert — orientation recovered", det.peakG, det.peakGyro, det.source);
+        resetDetector();
+        setStatus(monitoringLabel(), "Impact seen, but orientation recovered. No alert.", "on");
+      }
+    }
+    else if (det.state === "stillness"){
+      var still = s.gyro < 35 && Math.abs(s.g-1) < 0.18;
+      if (still){
+        if (!det.stillSince) det.stillSince = now;
+        det.moveSince = 0;
+        var waited = (now - det.stillSince)/1000;
+        setStatus("Possible fall — person still (" + waited.toFixed(1) + "s)…",
+          "If stillness continues, we will ask “Are you okay?”", "warn");
+        if (waited >= settings.stillness) triggerCheckin();
+      } else if (s.gyro > 120 || Math.abs(s.g-1) > 0.5){
+        if (!det.moveSince) det.moveSince = now;
+        det.stillSince = 0;
+        if (now - det.moveSince > 800){
+          logEvent("Possible fall, movement resumed", "No alert — movement resumed", det.peakG, det.peakGyro, det.source);
+          resetDetector();
+          setStatus(monitoringLabel(), "Movement resumed after the impact. No alert.", "on");
+        }
+      } else {
+        det.stillSince = 0;
+      }
+      if (det.state === "stillness" && now - det.tiltTime > 12000){
+        logEvent("Possible fall, inconclusive", "No alert — stillness not confirmed", det.peakG, det.peakGyro, det.source);
+        resetDetector();
+        setStatus(monitoringLabel(), "Could not confirm stillness. No alert.", "on");
+      }
+    }
+  }
+  function startCandidate(s, now){
+    det.state = "candidate"; det.candidateStart = now;
+    det.preTilt = det.baselineTilt; det.peakG = s.g; det.peakGyro = s.gyro; det.source = s.source;
+    setStages(1, 2);
+    setStatus("Rapid motion detected…", "Watching for an impact.", "warn");
+  }
+  function registerImpact(s, now){
+    det.state = "impacted"; det.impactTime = now;
+    det.peakG = Math.max(det.peakG, s.g);
+    setStages(2, 3);
+    setStatus("Impact detected (" + det.peakG.toFixed(2) + " g)…", "Watching for a tilt change.", "warn");
+  }
+  function monitoringLabel(){
+    return sensorsOn ? "Monitoring — sensors on" : (simTimer ? "Simulation running" : "Sensors off");
+  }
+
+  /* ---------- Live readouts + sample rate ---------- */
+  var sampleTimes = [];
+  function updateReadouts(s){
+    $("r-accel").textContent = s.g.toFixed(2);
+    $("r-gyro").textContent = Math.round(s.gyro);
+    $("r-tilt").textContent = Math.round(s.tilt);
+    var now = nowMs();
+    sampleTimes.push(now);
+    while (sampleTimes.length && now - sampleTimes[0] > 1000) sampleTimes.shift();
+    $("r-rate").textContent = sampleTimes.length;
+  }
+
+  /* ---------- Check-in flow ---------- */
+  var countdownTimer = null, pending = null;
+  function triggerCheckin(){
+    stopSimulation();
+    pending = { peakG: det.peakG, peakGyro: det.peakGyro, source: det.source, at: new Date() };
+    setStages(4);
+    navStack = [];
+    show("checkin", "btn-okay");
+    var left = settings.countdown;
+    renderCount(left);
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(function(){
+      left -= 1;
+      renderCount(Math.max(left, 0));
+      if (left <= 0) resolveCheckin("timeout");
+    }, 1000);
+  }
+  function renderCount(left){
+    $("count-num").textContent = left;
+    $("count-bar").style.width = (100 * left / settings.countdown) + "%";
+  }
+  function resolveCheckin(how){
+    clearInterval(countdownTimer);
+    var p = pending || {peakG:0, peakGyro:0, source:"sensors", at:new Date()};
+    pending = null;
+    resetDetector();
+    if (how === "okay"){
+      logEvent("Possible fall", "Cancelled — “I’m okay” (false alarm)", p.peakG, p.peakGyro, p.source);
+      show("home", "btn-sensors");
+      setStatus(monitoringLabel(), "Glad you’re okay. Monitoring resumed.", sensorsOn ? "on" : "");
+    } else {
+      var reason = how === "help" ? "“I need help” was selected." : "No response within " + settings.countdown + " seconds.";
+      logEvent("Possible fall", how === "help" ? "Help requested — prototype alert" : "No response — prototype alert",
+               p.peakG, p.peakGyro, p.source);
+      $("alert-reason").textContent = reason;
+      $("alert-meta").innerHTML =
+        "Detected " + p.at.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}) +
+        " · Peak " + p.peakG.toFixed(2) + " g · Rotation " + Math.round(p.peakGyro) + "°/s<br>Source: " + esc(p.source);
+      show("alert", "btn-alert-done");
+    }
+  }
+  $("btn-okay").addEventListener("click", function(){ resolveCheckin("okay"); });
+  $("btn-help").addEventListener("click", function(){ resolveCheckin("help"); });
+  $("btn-alert-done").addEventListener("click", function(){
+    show("home", "btn-sensors");
+    setStatus(monitoringLabel(), "Prototype alert logged. Monitoring resumed.", sensorsOn ? "on" : "");
+  });
+
+  /* ---------- Real sensors (DeviceMotion / DeviceOrientation) ---------- */
+  var sensorsOn = false, sensorWatchdog = null, gotMotion = false;
+  var baselineVec = null, lastTilt = 0;
+
+  function onMotion(e){
+    var a = e.accelerationIncludingGravity;
+    if (!a || a.x == null) return;
+    gotMotion = true;
+    var mag = Math.sqrt(a.x*a.x + a.y*a.y + a.z*a.z);
+    if (!mag) return;
+    /* Tilt = angle between current gravity vector and the upright baseline
+       captured while still, so mounting orientation does not matter. */
+    var v = [a.x/mag, a.y/mag, a.z/mag];
+    var r = e.rotationRate || {};
+    var gyro = Math.sqrt(Math.pow(r.alpha||0,2) + Math.pow(r.beta||0,2) + Math.pow(r.gamma||0,2));
+    if (!baselineVec) baselineVec = v.slice();
+    var dot = Math.min(1, Math.max(-1, v[0]*baselineVec[0] + v[1]*baselineVec[1] + v[2]*baselineVec[2]));
+    lastTilt = Math.acos(dot) * 180 / Math.PI;
+    if (det.state === "idle" && gyro < 25 && Math.abs(mag/9.81 - 1) < 0.12){
+      for (var i=0;i<3;i++) baselineVec[i] += (v[i]-baselineVec[i]) * 0.03;
+      var n = Math.sqrt(baselineVec[0]*baselineVec[0] + baselineVec[1]*baselineVec[1] + baselineVec[2]*baselineVec[2]) || 1;
+      baselineVec = baselineVec.map(function(x){ return x/n; });
+    }
+    processSample({ g: mag/9.81, gyro: gyro, tilt: lastTilt, source: "glasses sensors" });
+  }
+  function onOrientation(e){
+    /* Orientation supplements motion; tilt readout already comes from gravity. */
+    if (e.beta == null && e.gamma == null) return;
+    if (!gotMotion){
+      var tilt = Math.min(90, Math.sqrt(Math.pow(e.beta||0,2) + Math.pow(e.gamma||0,2)));
+      updateReadouts({g:1, gyro:0, tilt:tilt});
+    }
+  }
+  function requestPerm(Ctor, done){
+    try {
+      if (Ctor && typeof Ctor.requestPermission === "function"){
+        var p = Ctor.requestPermission();
+        if (p && typeof p.then === "function"){
+          p.then(function(r){ done(r); }, function(){ done("denied"); });
+          return;
+        }
+      }
+    } catch(e){ done("denied"); return; }
+    done("granted");
+  }
+  function startSensors(){
+    var hasMotion = false;
+    try { hasMotion = ("DeviceMotionEvent" in window); } catch(e){}
+    if (!hasMotion){
+      setStatus("No motion sensor in this browser",
+        "DeviceMotion is unavailable here. Use Test simulations, or open this on the glasses.", "warn");
+      return;
+    }
+    requestPerm(window.DeviceMotionEvent, function(r1){
+    requestPerm(window.DeviceOrientationEvent, function(r2){
+      var results = [r1, r2];
+      if (results.indexOf("denied") !== -1){
+        setStatus("Sensor permission denied",
+          "Allow motion access to monitor, or use Test simulations.", "warn");
+        return;
+      }
+      sensorsOn = true; gotMotion = false; baselineVec = null;
+      window.addEventListener("devicemotion", onMotion);
+      window.addEventListener("deviceorientation", onOrientation);
+      $("btn-sensors").innerHTML = "■&nbsp; Stop sensors <span class='hint'>glasses IMU</span>";
+      setStatus("Monitoring — sensors on", "Hold still for a moment so we can learn your upright position.", "on");
+      clearTimeout(sensorWatchdog);
+      sensorWatchdog = setTimeout(function(){
+        if (sensorsOn && !gotMotion)
+          setStatus("No sensor data arriving",
+            "This browser is not delivering motion events. Try the glasses, or use Test simulations.", "warn");
+      }, 3000);
+    });
+    });
+  }
+  function stopSensors(){
+    sensorsOn = false;
+    window.removeEventListener("devicemotion", onMotion);
+    window.removeEventListener("deviceorientation", onOrientation);
+    clearTimeout(sensorWatchdog);
+    $("btn-sensors").innerHTML = "▶&nbsp; Start sensors <span class='hint'>glasses IMU</span>";
+    resetDetector();
+    setStatus("Sensors off", "Start the glasses sensors, or run a simulation to test the flow.", "");
+  }
+  $("btn-sensors").addEventListener("click", function(){
+    stopSimulation();
+    sensorsOn ? stopSensors() : startSensors();
+  });
+
+  /* ---------- Simulations (same pipeline as real sensors) ---------- */
+  var simTimer = null;
+  function stopSimulation(){
+    if (simTimer){ clearInterval(simTimer); simTimer = null; }
+  }
+  function runSimulation(kind){
+    stopSimulation();
+    if (sensorsOn) stopSensors();
+    resetDetector();
+    navStack = [];
+    show("home", "btn-goto-sim");
+    var still = settings.stillness;
+    var label = {fall:"simulation: fall", sit:"simulation: hard sit/bend", drop:"simulation: dropped glasses"}[kind];
+    setStatus("Simulation running…", {fall:"Simulating a fall.", sit:"Simulating a hard sit / bend — this should not alert.", drop:"Simulating dropped glasses."}[kind], "warn");
+
+    /* Timeline of [seconds, g, gyro, tilt] keyframes, linearly interpolated. */
+    var frames;
+    if (kind === "fall") frames = [
+      [0,1.00,10,6],[0.6,1.02,25,9],[0.85,0.25,230,24],[1.05,3.40,190,48],
+      [1.25,1.35,90,66],[1.6,1.05,35,74],[2.0,1.00,6,76],[2.0+still+1.2,1.00,5,76]
+    ];
+    else if (kind === "drop") frames = [
+      [0,1.00,8,4],[0.5,1.00,15,6],[0.75,0.10,420,55],[1.0,4.60,260,88],
+      [1.2,2.20,140,84],[1.5,1.10,40,82],[1.9,1.00,6,83],[1.9+still+1.2,1.00,5,83]
+    ];
+    else frames = [ /* hard sit / bend: below impact threshold, tilt recovers, movement continues */
+      [0,1.00,10,6],[0.7,1.25,85,30],[1.1,1.85,95,38],[1.5,1.30,80,26],
+      [2.1,1.15,70,12],[2.8,1.05,55,8],[3.6,1.00,30,6],[4.2,1.00,12,6]
+    ];
+    var duration = frames[frames.length-1][0];
+    var t0 = nowMs(), peakG = 0, peakGyro = 0;
+    simTimer = setInterval(function(){
+      var t = (nowMs() - t0)/1000;
+      if (t >= duration){
+        stopSimulation();
+        if (current !== "checkin" && current !== "alert"){
+          if (kind === "sit"){
+            logEvent("Hard sit / bend", "No alert — below fall pattern", peakG, peakGyro, label);
+            setStatus("No alert — as expected", "The hard sit / bend stayed below the fall pattern. Monitoring is off; start sensors or run another test.", "");
+          } else {
+            setStatus("Simulation ended", "No check-in was triggered. Try lowering the impact threshold in Settings.", "");
+          }
+          resetDetector();
+        }
+        return;
+      }
+      var s = sampleFrames(frames, t);
+      /* small deterministic wobble so stillness is realistic, not frozen */
+      s.g += Math.sin(t*37)*0.015; s.gyro += Math.abs(Math.sin(t*23))*4;
+      peakG = Math.max(peakG, s.g); peakGyro = Math.max(peakGyro, s.gyro);
+      s.source = label;
+      processSample(s);
+    }, 20); /* 50 Hz */
+  }
+  function sampleFrames(frames, t){
+    for (var i=1;i<frames.length;i++){
+      if (t <= frames[i][0]){
+        var a = frames[i-1], b = frames[i], f = (t-a[0]) / Math.max(0.0001, b[0]-a[0]);
+        return { g:a[1]+(b[1]-a[1])*f, gyro:a[2]+(b[2]-a[2])*f, tilt:a[3]+(b[3]-a[3])*f };
+      }
+    }
+    var last = frames[frames.length-1];
+    return { g:last[1], gyro:last[2], tilt:last[3] };
+  }
+  $("sim-fall").addEventListener("click", function(){ runSimulation("fall"); });
+  $("sim-sit").addEventListener("click", function(){ runSimulation("sit"); });
+  $("sim-drop").addEventListener("click", function(){ runSimulation("drop"); });
+
+  /* ---------- Menu + settings wiring ---------- */
+  $("btn-goto-sim").addEventListener("click", function(){ go("sim", "sim-fall"); });
+  $("btn-goto-log").addEventListener("click", function(){ renderLog(); go("log"); });
+  $("btn-goto-settings").addEventListener("click", function(){ go("settings"); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-adjust]"), function(btn){
+    btn.addEventListener("click", function(){
+      var parts = btn.getAttribute("data-adjust").split(",");
+      var key = parts[0], delta = parseFloat(parts[1]);
+      settings[key] = clamp(key, Math.round((settings[key] + delta)*10)/10);
+      saveSettings();
+    });
+  });
+  $("btn-reset-settings").addEventListener("click", function(){
+    settings = { impact: DEFAULTS.impact, stillness: DEFAULTS.stillness, countdown: DEFAULTS.countdown }; saveSettings();
+  });
+
+  renderSettings();
+  renderLog();
+  show("home", "btn-sensors");
+  window.__easelifeBooted = true;
+  var errorBox = $("error-box");
+  if (errorBox) errorBox.addEventListener("click", function(){ errorBox.style.display = "none"; });
+})();
+</script>
+</body>
+</html>
