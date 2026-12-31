@@ -154,9 +154,12 @@
 
   .alert{text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:100%}
   .alert .big{font-size:44px;font-weight:700;margin:0;line-height:1.15}
-  .alert .big span{color:var(--amber)}
+  .alert .big .proto-word{color:var(--amber)}
   .alert p{font-size:20px;color:var(--muted);line-height:1.5;margin:16px 0}
-  .alert .meta{font-size:17px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin:0 0 20px;line-height:1.55}
+  .alert .notify{font-size:23px;font-weight:700;color:var(--amber);margin:14px 0 4px}
+  .alert .notify.ok{color:var(--mint)}
+  .alert .notify.fail{color:var(--red)}
+  .alert .meta{font-size:17px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin:0 0 20px;line-height:1.55;word-break:break-word}
 
   /* Settings */
   .setting{
@@ -169,6 +172,17 @@
   .stepper button{width:60px;flex:none;justify-content:center;font-size:28px;min-height:50px;padding:4px}
   .stepper .val{flex:1;text-align:center;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
   .stepper .val small{font-size:18px;color:var(--muted);font-weight:400}
+  .setting input[type="text"]{
+    width:100%;margin-top:10px;padding:13px 14px;border-radius:14px;
+    background:#000;color:var(--ink);border:2px solid var(--line);
+    font:inherit;font-size:19px;font-weight:700;letter-spacing:.2px;
+  }
+  .setting input[type="text"]:focus{outline:4px solid var(--focus);outline-offset:2px;background:#0b2017}
+  .setting .ntfy-test{margin-top:12px;justify-content:center;text-align:center}
+  .ntfy-status{font-size:17px;font-weight:700;color:var(--mint);min-height:24px;margin:10px 0 2px;line-height:1.35}
+  .ntfy-status.fail{color:var(--red)}
+  .setting .desc b{color:var(--ink)}
+  .setting .desc .topic-echo{color:var(--mint);font-weight:700;word-break:break-all}
 
   /* Log */
   .log-item{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
@@ -228,14 +242,14 @@
       <button class="primary" id="btn-sensors">▶&nbsp; Start sensors <span class="hint" id="sensor-hint">glasses IMU</span></button>
       <button id="btn-goto-sim">Test simulations <span class="hint">no glasses needed ›</span></button>
       <button id="btn-goto-log">Event log <span class="hint" id="log-count">0 events ›</span></button>
-      <button id="btn-goto-settings">Settings <span class="hint">thresholds ›</span></button>
+      <button id="btn-goto-settings">Settings <span class="hint">phone alerts · thresholds ›</span></button>
     </nav>
   </section>
 
   <!-- ============ SIMULATE ============ -->
   <section class="screen" id="screen-sim" aria-label="Test simulations" hidden>
     <h2 class="screen-title">Test simulations</h2>
-    <p class="sub">Synthetic motion is fed through the same detection stages as the real sensors. Watch the stage tracker on the home screen.</p>
+    <p class="sub">Synthetic motion is fed through the same detection stages as the real sensors. Watch the stage tracker on the home screen. A simulation that reaches an alert sends a <b>TEST</b> phone notification.</p>
     <nav class="menu" aria-label="Simulations">
       <button class="primary" id="sim-fall">Simulate a fall <span class="hint">should ask “Are you okay?”</span></button>
       <button id="sim-sit">Simulate hard sit / bend <span class="hint">should not alert</span></button>
@@ -248,7 +262,7 @@
   <section class="screen" id="screen-checkin" aria-label="Check-in" hidden>
     <div class="checkin">
       <p class="q">Are you okay?</p>
-      <p class="why">We noticed a possible fall.<br>Choose below, or help will be requested when the timer ends.</p>
+      <p class="why">We noticed a possible fall.<br>Choose below, or a phone alert will be sent when the timer ends.</p>
       <div class="count"><span id="count-num">30</span><small> sec</small></div>
       <div class="bar" aria-hidden="true"><i id="count-bar" style="width:100%"></i></div>
       <nav class="menu" aria-label="Check-in choices">
@@ -261,10 +275,11 @@
   <!-- ============ ALERT ============ -->
   <section class="screen" id="screen-alert" aria-label="Alert" hidden>
     <div class="alert">
-      <p class="big">Alert sent<br><span>(prototype)</span></p>
+      <p class="big"><span id="alert-title">Sending alert…</span><br><span class="proto-word">(prototype)</span></p>
+      <p class="notify" id="alert-notify" role="status">Sending phone notification…</p>
       <p id="alert-reason">Help was requested.</p>
       <div class="meta" id="alert-meta"></div>
-      <p><b>No real carer alert is connected yet.</b><br>This screen only logs the event for development and testing. It is not a medical device and is not medically certified.</p>
+      <p>Phone alerts go through <b>ntfy</b> to everyone subscribed to your topic. This is a development prototype, not a monitored medical alarm or a certified medical device.</p>
       <nav class="menu"><button class="primary" id="btn-alert-done">Back to monitoring</button></nav>
     </div>
   </section>
@@ -285,7 +300,19 @@
   <!-- ============ SETTINGS ============ -->
   <section class="screen" id="screen-settings" aria-label="Settings" hidden>
     <h2 class="screen-title">Settings</h2>
-    <p class="sub">Use ↑ ↓ to move, Enter to press − / +. Saved on this device.</p>
+    <p class="sub">Use ↑ ↓ to move, Enter to select. Saved on this device.</p>
+
+    <div class="setting">
+      <div class="label"><label for="ntfy-topic">Phone notifications (ntfy)</label></div>
+      <div class="desc">1. Install the free <b>ntfy</b> app on the phone that should get alerts.<br>
+      2. In ntfy, subscribe to the exact topic below. This app created it privately on this device.<br>
+      3. Send a test notification and check the phone.<br>
+      Anyone who knows the topic can read alerts, so keep it private. If you change it here, update the phone subscription to match.</div>
+      <input type="text" id="ntfy-topic" value="" placeholder="Your private topic" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="ntfy topic" />
+      <div class="desc">Alerts are sent to ntfy.sh/<span class="topic-echo" id="ntfy-topic-echo">…</span></div>
+      <button class="ntfy-test" id="btn-test-ntfy">Send test notification</button>
+      <p class="ntfy-status" id="ntfy-status" role="status"></p>
+    </div>
 
     <div class="setting">
       <div class="label">Impact threshold</div>
@@ -318,7 +345,7 @@
     </div>
 
     <nav class="menu back-row" aria-label="Settings actions">
-      <button id="btn-reset-settings">Reset to defaults</button>
+      <button id="btn-reset-settings">Reset thresholds to defaults</button>
       <button data-back>‹ Back</button>
     </nav>
   </section>
@@ -356,6 +383,60 @@
     $("set-impact").textContent = settings.impact.toFixed(1);
     $("set-stillness").textContent = settings.stillness;
     $("set-countdown").textContent = settings.countdown;
+    renderTopic();
+  }
+
+  /* ---------- ntfy phone notifications ----------
+     No topic is shipped in the page: a private one is generated on this
+     device on first run and kept only in local storage, so viewing the
+     public page source reveals nothing. The wearer reads it in Settings
+     and subscribes the phone's ntfy app to that exact topic. */
+  var ntfyTopic = "";
+  function cleanTopic(v){
+    v = String(v == null ? "" : v).replace(/^\s+|\s+$/g, "");
+    v = v.replace(/^https?:\/\/ntfy\.sh\//i, "");
+    v = v.replace(/^\/+|\/+$/g, "");
+    v = v.replace(/[^A-Za-z0-9_-]/g, "");
+    return v.slice(0, 64);
+  }
+  function generateTopic(){
+    var chars = "abcdefghijklmnopqrstuvwxyz0123456789", suffix = "", i;
+    try {
+      var buf = new Uint8Array(12);
+      window.crypto.getRandomValues(buf);
+      for (i = 0; i < buf.length; i++) suffix += chars.charAt(buf[i] % chars.length);
+    } catch(e) {
+      for (i = 0; i < 12; i++) suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return "easelife-fall-" + suffix;
+  }
+  try {
+    var savedTopic = cleanTopic(localStorage.getItem("easelife-fall-ntfy-topic-v1"));
+    if (savedTopic) ntfyTopic = savedTopic;
+  } catch(e){}
+  if (!ntfyTopic) {
+    ntfyTopic = generateTopic();
+    persistTopic();
+  }
+  function persistTopic(){
+    try { localStorage.setItem("easelife-fall-ntfy-topic-v1", ntfyTopic); } catch(e){}
+  }
+  function renderTopic(){
+    var input = $("ntfy-topic");
+    if (input && document.activeElement !== input && input.value !== ntfyTopic) input.value = ntfyTopic;
+    var echo = $("ntfy-topic-echo");
+    if (echo) echo.textContent = ntfyTopic;
+  }
+  /* Read the field, normalise it, persist it, and return the topic to send to. */
+  function currentTopic(){
+    var input = $("ntfy-topic");
+    var cleaned = input ? cleanTopic(input.value) : "";
+    if (cleaned) ntfyTopic = cleaned;
+    if (!ntfyTopic) ntfyTopic = generateTopic();
+    persistTopic();
+    if (input) input.value = ntfyTopic;
+    renderTopic();
+    return ntfyTopic;
   }
 
   /* ---------- Screen navigation (D-pad friendly) ---------- */
@@ -391,14 +472,19 @@
     b.addEventListener("click", back);
   });
 
-  /* Arrow-key / Neural Band navigation: move focus, Enter selects (native). */
+  /* Arrow-key / Neural Band navigation: move focus, Enter selects (native).
+     While editing the ntfy topic field, Backspace and ← → edit the text;
+     ↑ ↓ still move between controls. */
   document.addEventListener("keydown", function(e){
+    var ae = document.activeElement;
+    var editing = !!(ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA"));
+    if (editing && (e.key === "Backspace" || e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
     if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); back(); return; }
     var dirs = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 };
     if (!(e.key in dirs)) return;
     e.preventDefault();
     var items = Array.prototype.filter.call(
-      $("screen-"+current).querySelectorAll("button:not([disabled])"),
+      $("screen-"+current).querySelectorAll("button:not([disabled]), input:not([disabled])"),
       function(el){ return el.offsetParent !== null; }
     );
     if (!items.length) return;
@@ -436,7 +522,7 @@
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
   $("btn-copy-log").addEventListener("click", function(){
-    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", exportedAt:new Date().toISOString(), settings:settings, events:events}, null, 2);
+    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", exportedAt:new Date().toISOString(), settings:settings, ntfyTopic:ntfyTopic, events:events}, null, 2);
     function done(ok){ $("log-toast").textContent = ok ? "Log copied as JSON." : "Copy was blocked by the browser."; }
     var clip = null;
     try { clip = navigator.clipboard; } catch(e){}
@@ -452,6 +538,88 @@
   $("btn-clear-log").addEventListener("click", function(){
     events = []; renderLog(); $("log-toast").textContent = "Log cleared.";
   });
+
+  /* ---------- Sending to ntfy (never throws; done(ok) always fires) ---------- */
+  function sendNtfy(opts, done){
+    var finished = false;
+    function finish(ok){
+      if (finished) return;
+      finished = true;
+      try { if (done) done(!!ok); } catch(e){}
+    }
+    var url = "https://ntfy.sh/" + encodeURIComponent(opts.topic);
+    try { setTimeout(function(){ finish(false); }, 12000); } catch(e){}
+    try {
+      if (window.fetch) {
+        var req = {
+          method: "POST",
+          headers: { "Title": opts.title, "Priority": opts.priority, "Tags": opts.tags },
+          body: opts.body
+        };
+        var p = null;
+        try {
+          req.keepalive = true;
+          p = window.fetch(url, req);
+        } catch(e1) {
+          try { delete req.keepalive; } catch(e2){}
+          p = window.fetch(url, req);
+        }
+        if (p && typeof p.then === "function") {
+          p.then(function(res){ finish(!res || res.ok !== false); },
+                 function(){ finish(false); });
+        } else {
+          finish(false);
+        }
+        return;
+      }
+    } catch(e) { /* fall through to XMLHttpRequest */ }
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      xhr.setRequestHeader("Title", opts.title);
+      xhr.setRequestHeader("Priority", opts.priority);
+      xhr.setRequestHeader("Tags", opts.tags);
+      xhr.onreadystatechange = function(){
+        if (xhr.readyState === 4) finish(xhr.status >= 200 && xhr.status < 300);
+      };
+      xhr.onerror = function(){ finish(false); };
+      xhr.send(opts.body);
+    } catch(e) {
+      finish(false);
+    }
+  }
+
+  /* Confirmed fall alert -> urgent phone notification.
+     Simulations are marked TEST in the title and body. */
+  function notifyFall(p, how){
+    var topic = currentTopic();
+    var isSim = /^simulation/i.test(String(p.source || ""));
+    var outcome = how === "help" ? "Help requested"
+                                  : "No response within " + settings.countdown + " seconds";
+    var title = (isSim ? "[TEST] " : "") + "EaseLife: possible fall detected";
+    var body = (isSim ? "TEST simulation - not a real fall.\n" : "")
+      + "Outcome: " + outcome + "\n"
+      + "Time: " + p.at.toLocaleString() + "\n"
+      + "Peak acceleration: " + p.peakG.toFixed(2) + " g\n"
+      + "Peak rotation: " + Math.round(p.peakGyro) + " deg/s\n"
+      + "Source: " + p.source;
+    sendNtfy({ topic: topic, title: title, body: body, priority: "5", tags: "warning" },
+      function(ok){
+        logEvent("Phone notification",
+          ok ? "Sent via ntfy to topic " + topic
+             : "Failed via ntfy to topic " + topic + " - check connection",
+          p.peakG, p.peakGyro, p.source);
+        var note = $("alert-notify");
+        if (note) {
+          note.textContent = ok ? "Phone notification sent"
+                                : "Notification failed - check connection";
+          note.className = "notify " + (ok ? "ok" : "fail");
+        }
+        var titleEl = $("alert-title");
+        if (titleEl) titleEl.textContent = ok ? "Alert sent" : "Alert not sent";
+      });
+    return topic;
+  }
 
   /* ---------- Detection state machine ---------- */
   var det = null;
@@ -600,12 +768,18 @@
       setStatus(monitoringLabel(), "Glad you’re okay. Monitoring resumed.", sensorsOn ? "on" : "");
     } else {
       var reason = how === "help" ? "“I need help” was selected." : "No response within " + settings.countdown + " seconds.";
-      logEvent("Possible fall", how === "help" ? "Help requested — prototype alert" : "No response — prototype alert",
+      logEvent("Possible fall", how === "help" ? "Help requested — phone alert" : "No response — phone alert",
                p.peakG, p.peakGyro, p.source);
+      $("alert-title").textContent = "Sending alert…";
+      var note = $("alert-notify");
+      note.textContent = "Sending phone notification…";
+      note.className = "notify";
       $("alert-reason").textContent = reason;
+      var topic = notifyFall(p, how);
       $("alert-meta").innerHTML =
         "Detected " + p.at.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}) +
-        " · Peak " + p.peakG.toFixed(2) + " g · Rotation " + Math.round(p.peakGyro) + "°/s<br>Source: " + esc(p.source);
+        " · Peak " + p.peakG.toFixed(2) + " g · Rotation " + Math.round(p.peakGyro) + "°/s<br>Source: " + esc(p.source) +
+        "<br>Phone alerts: ntfy.sh/" + esc(topic);
       show("alert", "btn-alert-done");
     }
   }
@@ -613,7 +787,7 @@
   $("btn-help").addEventListener("click", function(){ resolveCheckin("help"); });
   $("btn-alert-done").addEventListener("click", function(){
     show("home", "btn-sensors");
-    setStatus(monitoringLabel(), "Prototype alert logged. Monitoring resumed.", sensorsOn ? "on" : "");
+    setStatus(monitoringLabel(), "Alert logged. Monitoring resumed.", sensorsOn ? "on" : "");
   });
 
   /* ---------- Real sensors (DeviceMotion / DeviceOrientation) ---------- */
@@ -784,6 +958,45 @@
       settings[key] = clamp(key, Math.round((settings[key] + delta)*10)/10);
       saveSettings();
     });
+  });
+  var topicInput = $("ntfy-topic");
+  topicInput.addEventListener("input", function(){
+    var cleaned = cleanTopic(topicInput.value);
+    if (cleaned) { ntfyTopic = cleaned; persistTopic(); renderTopic(); }
+  });
+  topicInput.addEventListener("change", function(){ currentTopic(); });
+  topicInput.addEventListener("blur", function(){ currentTopic(); });
+  topicInput.addEventListener("keydown", function(e){
+    if (e.key === "Enter") {
+      e.preventDefault();
+      currentTopic();
+      try { $("btn-test-ntfy").focus(); } catch(err){}
+    }
+  });
+  var testSending = false;
+  $("btn-test-ntfy").addEventListener("click", function(){
+    if (testSending) return;
+    testSending = true;
+    var topic = currentTopic();
+    var status = $("ntfy-status");
+    status.textContent = "Sending test notification…";
+    status.className = "ntfy-status";
+    var body = "TEST notification from EaseLife Fall Detection.\n"
+      + "Time: " + new Date().toLocaleString() + "\n"
+      + "Topic: " + topic + "\n"
+      + "If you received this, phone alerts are working.";
+    sendNtfy({ topic: topic, title: "[TEST] EaseLife: test notification",
+               body: body, priority: "4", tags: "white_check_mark" },
+      function(ok){
+        testSending = false;
+        status.textContent = ok ? "Test notification sent. Check your phone."
+                                : "Notification failed - check connection";
+        status.className = "ntfy-status" + (ok ? "" : " fail");
+        logEvent("Phone notification",
+          ok ? "Test sent via ntfy to topic " + topic
+             : "Test failed via ntfy to topic " + topic + " - check connection",
+          0, 0, "ntfy test");
+      });
   });
   $("btn-reset-settings").addEventListener("click", function(){
     settings = { impact: DEFAULTS.impact, stillness: DEFAULTS.stillness, countdown: DEFAULTS.countdown }; saveSettings();
