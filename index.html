@@ -156,7 +156,7 @@
   .alert .big{font-size:38px;font-weight:700;margin:0;line-height:1.15}
   .alert .big .proto-word{color:var(--amber)}
   .alert p{font-size:20px;color:var(--muted);line-height:1.5;margin:16px 0}
-  .alert .notify{font-size:23px;font-weight:700;color:var(--amber);margin:14px 0 4px}
+  .alert .notify{font-size:23px;font-weight:700;color:var(--amber);margin:14px 0 4px;overflow-wrap:anywhere}
   .alert .notify.ok{color:var(--mint)}
   .alert .notify.fail{color:var(--red)}
   .alert .meta{font-size:17px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin:0 0 20px;line-height:1.55;word-break:break-word}
@@ -179,7 +179,7 @@
   }
   .setting input[type="text"]:focus{outline:4px solid var(--focus);outline-offset:2px;background:#0b2017}
   .setting .ntfy-test{margin-top:12px;justify-content:center;text-align:center}
-  .ntfy-status{font-size:17px;font-weight:700;color:var(--mint);min-height:24px;margin:10px 0 2px;line-height:1.35}
+  .ntfy-status{font-size:17px;font-weight:700;color:var(--mint);min-height:24px;margin:10px 0 2px;line-height:1.35;overflow-wrap:anywhere}
   .ntfy-status.fail{color:var(--red)}
   .setting .desc b{color:var(--ink)}
   .setting .desc .topic-echo{color:var(--mint);font-weight:700;word-break:break-all}
@@ -227,7 +227,7 @@
   .preset-row button{flex:1;justify-content:center;text-align:center;min-height:52px;font-size:18px;padding:8px 4px}
   button.selected{background:var(--mint);color:#00240f;border-color:var(--mint)}
   button.selected:focus{background:#8affc4}
-  .cal-status{font-size:16px;font-weight:700;color:var(--mint);min-height:22px;margin:8px 0 0;line-height:1.35}
+  .cal-status{font-size:16px;font-weight:700;color:var(--mint);min-height:22px;margin:8px 0 0;line-height:1.35;overflow-wrap:anywhere}
   .cal-status.fail{color:var(--amber)}
 
   /* False-alarm feedback */
@@ -1033,9 +1033,9 @@
   }
 
   /* ---------- Offline / retry queue for phone alerts ----------
-     If an ntfy POST fails (no connection, timeout, server error) the alert
-     is kept in local storage and retried on next app open and whenever the
-     browser reports it is back online. */
+     Only if every glasses-safe sending method fails is the alert kept in
+     local storage and retried on next app open and whenever the browser
+     reports it is back online. */
   var alertQueue = storeGet("easelife-fall-ntfy-queue-v1", []);
   if (!alertQueue || typeof alertQueue.length !== "number") alertQueue = [];
   var queueProcessing = false;
@@ -1075,19 +1075,27 @@
     var item = alertQueue[0];
     sendNtfy({ topic: item.topic, title: item.title, body: item.body,
                priority: item.priority, tags: item.tags, kind: item.kind, fromQueue: true },
-      function(ok){
+      function(ok, queued, info){
         queueProcessing = false;
         if (ok) {
           alertQueue.shift();
           saveQueue();
-          logEvent("Phone notification", "Queued alert sent via ntfy to topic " + item.topic, 0, 0, "retry queue");
-          if (status) { status.textContent = "Queued alert sent."; status.className = "cal-status"; }
+          logEvent("Phone notification",
+            "Queued alert sent via ntfy (" + ((info && info.methodLabel) || "unknown method") +
+            (info && info.unconfirmed ? ", unconfirmed" : "") + ") to topic " + item.topic,
+            0, 0, "retry queue");
+          if (status) {
+            status.textContent = "Queued alert sent via " +
+              ((info && info.methodLabel) || "ntfy") + ".";
+            status.className = "cal-status";
+          }
           if (alertQueue.length) processQueue(manual);
         } else {
           item.attempts = (item.attempts || 0) + 1;
           saveQueue();
-          if (manual && status) {
-            status.textContent = "Still could not send — check connection. Alert stays queued.";
+          if (status) {
+            status.textContent = "Still could not send — alert stays queued. " +
+              ((info && info.errorSummary) || "Unknown error.");
             status.className = "cal-status fail";
           }
         }
@@ -1097,60 +1105,208 @@
     window.addEventListener("online", function(){ processQueue(false); });
   } catch(e){}
 
-  /* ---------- Sending to ntfy (never throws; done(ok, queued) always fires) ---------- */
+  /* ---------- Sending to ntfy: glasses-safe, no custom headers ----------
+     The Meta Display webview blocks the old request: custom Title /
+     Priority / Tags headers make the browser send a CORS preflight
+     (OPTIONS) first, and that fails on the glasses even though the same
+     publish works from a desktop browser and the phone subscription is
+     fine ("no connection — alert queued").
+     So send with fallbacks, in order, and only queue if ALL fail:
+       1. Simple POST to https://ntfy.sh/<topic> with a text/plain body
+          only (a CORS-safelisted content type, no custom headers, so no
+          preflight). Title line + details are in the body; title,
+          priority (urgent for falls) and tags ride as query parameters.
+       2. GET https://ntfy.sh/<topic>/publish?message=...&title=...
+          &priority=urgent via fetch in no-cors mode (opaque response:
+          resolving means the request was sent, status unreadable).
+       3. The same GET publish URL as an Image beacon, for webviews
+          where fetch itself is broken. ntfy replies with JSON, not an
+          image, so onerror is EXPECTED even when the message was
+          delivered: an error after a plausible round trip while the
+          device reports online is treated as sent-but-unconfirmed,
+          while an instant error / offline report counts as failure.
+     navigator.onLine is NOT trusted up front (the glasses can report
+     offline while tethered); every method is actually tried.
+     done(ok, queued, info) always fires; info carries the method used
+     and the actual error name/message of each failed attempt. */
+  /* ntfy-sender:start (kept self-contained so it can be mock-tested) */
+  function ntfyPriorityValue(priority){
+    var map = { "5":"urgent", "urgent":"urgent", "4":"high", "high":"high",
+                "3":"default", "default":"default", "2":"low", "low":"low",
+                "1":"min", "min":"min" };
+    return map[String(priority == null ? "" : priority).toLowerCase()] || "default";
+  }
+  function ntfyErrorText(err){
+    if (!err) return "unknown error";
+    if (typeof err === "string") return err;
+    var name = err.name ? String(err.name) : "Error";
+    var msg = err.message ? String(err.message) : String(err);
+    return msg && msg !== name ? name + ": " + msg : name;
+  }
   function sendNtfy(opts, done){
+    opts = opts || {};
+    var topic = String(opts.topic || "");
+    var title = String(opts.title || "EaseLife alert");
+    var body = String(opts.body || "");
+    var fullText = body.indexOf(title) === 0 ? body : title + "\n" + body;
+    var priority = ntfyPriorityValue(opts.priority);
+    var attempts = [];
     var finished = false;
-    function finish(ok){
+    function finish(ok, method, methodLabel, unconfirmed){
       if (finished) return;
       finished = true;
+      var errors = attempts.filter(function(a){ return !a.ok; })
+                           .map(function(a){ return a.method + " failed (" + a.error + ")"; });
+      var info = {
+        method: method || null,
+        methodLabel: methodLabel || null,
+        unconfirmed: !!unconfirmed,
+        attempts: attempts,
+        error: errors.length ? errors[errors.length - 1] : null,
+        errorSummary: errors.join("; ") || null
+      };
       var queued = false;
-      if (!ok && !opts.fromQueue) { enqueueAlert(opts); queued = true; }
-      try { if (done) done(!!ok, queued); } catch(e){}
+      if (!ok && !opts.fromQueue && topic) { enqueueAlert(opts); queued = true; }
+      try {
+        if (window.console && console.info)
+          console.info("[EaseLife ntfy] " + (ok
+            ? "sent via " + methodLabel + (unconfirmed ? " (unconfirmed)" : "")
+            : "all methods failed: " + info.errorSummary));
+      } catch(e){}
+      try { if (done) done(!!ok, queued, info); } catch(e){}
     }
-    var url = "https://ntfy.sh/" + encodeURIComponent(opts.topic);
-    try {
-      if (navigator.onLine === false) { finish(false); return; }
-    } catch(e){}
-    try { setTimeout(function(){ finish(false); }, 8000); } catch(e){}
-    try {
-      if (window.fetch) {
-        var req = {
-          method: "POST",
-          headers: { "Title": opts.title, "Priority": opts.priority, "Tags": opts.tags },
-          body: opts.body
-        };
-        var p = null;
-        try {
-          req.keepalive = true;
-          p = window.fetch(url, req);
-        } catch(e1) {
-          try { delete req.keepalive; } catch(e2){}
-          p = window.fetch(url, req);
-        }
-        if (p && typeof p.then === "function") {
-          p.then(function(res){ finish(!res || res.ok !== false); },
-                 function(){ finish(false); });
+    function record(method, ok, error){
+      attempts.push({ method: method, ok: !!ok, error: ok ? null : ntfyErrorText(error) });
+    }
+    if (!topic) { record("setup", false, "missing ntfy topic"); finish(false); return; }
+
+    var query = "title=" + encodeURIComponent(title) +
+                "&priority=" + encodeURIComponent(priority) +
+                (opts.tags ? "&tags=" + encodeURIComponent(String(opts.tags)) : "");
+    var postUrl = "https://ntfy.sh/" + encodeURIComponent(topic) + "?" + query;
+    /* GET URLs have practical length limits; the essentials (outcome,
+       time, stationary, location, map link) are at the top of the body. */
+    var getUrl = "https://ntfy.sh/" + encodeURIComponent(topic) + "/publish?message=" +
+                 encodeURIComponent(fullText.slice(0, 1400)) + "&" + query;
+
+    /* One fetch attempt with a timeout. Resolves true/false, never throws.
+       AbortController is used when present; otherwise the attempt is
+       abandoned after the timeout and the next fallback runs. */
+    function fetchAttempt(url, req, timeoutMs, checkResponse, cb){
+      var settled = false;
+      function settle(ok, err){
+        if (settled) return;
+        settled = true;
+        cb(ok, err);
+      }
+      if (!window.fetch) { settle(false, "fetch unavailable in this webview"); return; }
+      var timer = null;
+      try {
+        if (window.AbortController) {
+          var controller = new AbortController();
+          req.signal = controller.signal;
+          timer = setTimeout(function(){
+            try { controller.abort(); } catch(e){}
+            settle(false, "timed out after " + Math.round(timeoutMs / 1000) + "s");
+          }, timeoutMs);
         } else {
-          finish(false);
+          timer = setTimeout(function(){
+            settle(false, "timed out after " + Math.round(timeoutMs / 1000) + "s");
+          }, timeoutMs);
         }
+      } catch(e){ /* no timeout support: rely on fetch settling */ }
+      var p;
+      try { p = window.fetch(url, req); }
+      catch(e){ if (timer) clearTimeout(timer); settle(false, e); return; }
+      if (!p || typeof p.then !== "function") {
+        if (timer) clearTimeout(timer);
+        settle(false, "fetch returned no promise");
         return;
       }
-    } catch(e) { /* fall through to XMLHttpRequest */ }
-    try {
-      var xhr = new XMLHttpRequest();
-      xhr.open("POST", url, true);
-      xhr.setRequestHeader("Title", opts.title);
-      xhr.setRequestHeader("Priority", opts.priority);
-      xhr.setRequestHeader("Tags", opts.tags);
-      xhr.onreadystatechange = function(){
-        if (xhr.readyState === 4) finish(xhr.status >= 200 && xhr.status < 300);
-      };
-      xhr.onerror = function(){ finish(false); };
-      xhr.send(opts.body);
-    } catch(e) {
-      finish(false);
+      p.then(function(res){
+        if (timer) clearTimeout(timer);
+        var verdict = checkResponse(res);
+        if (verdict === true) settle(true);
+        else settle(false, verdict);
+      }, function(err){
+        if (timer) clearTimeout(timer);
+        settle(false, err);
+      });
     }
+
+    /* 3) Image beacon to the GET publish URL. */
+    function tryBeacon(){
+      var started = Date.now();
+      var settled = false;
+      function settle(ok, err, unconfirmed){
+        if (settled) return;
+        settled = true;
+        record("image beacon", ok, err);
+        if (ok) finish(true, "image-beacon", "image beacon", unconfirmed);
+        else finish(false);
+      }
+      var img;
+      try { img = new Image(); }
+      catch(e){ settle(false, e); return; }
+      /* Keep a reference so the request is not garbage-collected mid-flight. */
+      try { window.__easelifeBeaconImg = img; } catch(e){}
+      var timer = setTimeout(function(){
+        settle(false, "image beacon timed out after 6s");
+      }, 6000);
+      img.onload = function(){
+        clearTimeout(timer);
+        settle(true, null, false);
+      };
+      img.onerror = function(){
+        clearTimeout(timer);
+        var elapsed = Date.now() - started;
+        var online = true;
+        try { online = navigator.onLine !== false; } catch(e){}
+        if (online && elapsed >= 300) {
+          /* ntfy answered with JSON, which is not a decodable image:
+             this error most likely means the publish WAS delivered. */
+          settle(true, null, true);
+        } else {
+          settle(false, "image beacon error after " + elapsed + "ms" +
+                 (online ? "" : " (device reports offline)"));
+        }
+      };
+      try { img.src = getUrl; }
+      catch(e){ clearTimeout(timer); settle(false, e); }
+    }
+
+    /* 2) GET publish via fetch no-cors (opaque: resolve = sent). */
+    function tryGetPublish(){
+      fetchAttempt(getUrl, { method: "GET", mode: "no-cors" }, 6000,
+        function(){ return true; },
+        function(ok, err){
+          record("GET publish", ok, err);
+          if (ok) finish(true, "get-publish", "GET publish", true);
+          else tryBeacon();
+        });
+    }
+
+    /* 1) Simple POST, text/plain only: no custom headers, no preflight. */
+    fetchAttempt(postUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: fullText
+      }, 6000,
+      function(res){
+        if (!res) return "empty response";
+        if (res.ok === false) return "HTTP " + (res.status || "error");
+        return true;
+      },
+      function(ok, err){
+        record("simple POST", ok, err);
+        if (ok) finish(true, "simple-post", "simple POST", false);
+        else tryGetPublish();
+      });
   }
+  /* ntfy-sender:end */
+  /* Exposed for on-device debugging / mock verification (sends only when
+     called, exactly like the in-app test button). */
+  try { window.__easelifeSendNtfy = sendNtfy; } catch(e){}
 
   /* Confirmed fall alert -> urgent phone notification.
      Simulations are marked TEST in the title and body. */
@@ -1183,15 +1339,21 @@
       + (batteryLine() ? batteryLine() + "\n" : "")
       + "Source: " + p.source;
     sendNtfy({ topic: topic, title: title, body: body, priority: "5", tags: "warning", kind: "fall" },
-      function(ok, queued){
+      function(ok, queued, info){
         logEvent("Phone notification",
-          ok ? "Sent via ntfy to topic " + topic
-             : "Queued for retry via ntfy to topic " + topic + " - no connection",
+          ok ? "Sent via ntfy (" + ((info && info.methodLabel) || "unknown method") +
+               (info && info.unconfirmed ? ", unconfirmed" : "") + ") to topic " + topic +
+               (info && info.errorSummary ? ". Earlier attempts: " + info.errorSummary : "")
+             : "Queued for retry via ntfy to topic " + topic + " - " +
+               ((info && info.errorSummary) || "no connection"),
           p.peakG, p.peakGyro, p.source);
         var note = $("alert-notify");
         if (note) {
-          note.textContent = ok ? "Phone notification sent"
-            : "No connection — alert queued, will retry automatically";
+          note.textContent = ok
+            ? "Phone notification sent via " + ((info && info.methodLabel) || "ntfy") +
+              (info && info.unconfirmed ? " (unconfirmed — check phone)" : "")
+            : "No connection — alert queued, will retry automatically. " +
+              ((info && info.error) || "");
           note.className = "notify " + (ok ? "ok" : "fail");
         }
         var titleEl = $("alert-title");
@@ -1907,17 +2069,23 @@
       + "If you received this, phone alerts are working.";
     sendNtfy({ topic: topic, title: "[TEST] EaseLife: test notification",
                body: body, priority: "4", tags: "white_check_mark", kind: "test" },
-      function(ok, queued){
+      function(ok, queued, info){
         testSending = false;
         if (ok) setNotifReady(true);
         statuses.forEach(function(status){
-          status.textContent = ok ? "Test notification sent. Check your phone."
-            : "No connection — test queued, will retry automatically.";
+          status.textContent = ok
+            ? "Test notification sent via " + ((info && info.methodLabel) || "ntfy") +
+              (info && info.unconfirmed ? " (unconfirmed)" : "") + ". Check your phone."
+            : "No connection — test queued, will retry automatically. " +
+              ((info && info.error) || "");
           status.className = "ntfy-status" + (ok ? "" : " fail");
         });
         logEvent("Phone notification",
-          ok ? "Test sent via ntfy to topic " + topic
-             : "Test queued for retry via ntfy to topic " + topic + " - no connection",
+          ok ? "Test sent via ntfy (" + ((info && info.methodLabel) || "unknown method") +
+               (info && info.unconfirmed ? ", unconfirmed" : "") + ") to topic " + topic +
+               (info && info.errorSummary ? ". Earlier attempts: " + info.errorSummary : "")
+             : "Test queued for retry via ntfy to topic " + topic + " - " +
+               ((info && info.errorSummary) || "no connection"),
           0, 0, "ntfy test");
       });
   }
