@@ -144,16 +144,16 @@
 
   /* Check-in */
   .checkin{text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:100%}
-  .checkin .q{font-size:56px;font-weight:700;margin:0;line-height:1.1}
-  .checkin .why{font-size:20px;color:var(--muted);margin:14px 0 0;line-height:1.4}
-  .count{font-size:104px;font-weight:700;line-height:1.05;color:var(--amber);font-variant-numeric:tabular-nums;margin:10px 0 2px}
+  .checkin .q{font-size:46px;font-weight:700;margin:0;line-height:1.1}
+  .checkin .why{font-size:18px;color:var(--muted);margin:10px 0 0;line-height:1.4}
+  .count{font-size:76px;font-weight:700;line-height:1.05;color:var(--amber);font-variant-numeric:tabular-nums;margin:10px 0 2px}
   .count small{font-size:26px;color:var(--muted)}
-  .bar{height:12px;border-radius:99px;background:#1c2b22;overflow:hidden;margin:8px 0 22px}
+  .bar{height:12px;border-radius:99px;background:#1c2b22;overflow:hidden;margin:8px 0 14px}
   .bar i{display:block;height:100%;background:var(--amber);border-radius:99px;transition:width 1s linear}
-  .checkin .menu button{justify-content:center;font-size:27px;min-height:76px;text-align:center}
+  .checkin .menu button{justify-content:center;font-size:25px;min-height:64px;text-align:center}
 
   .alert{text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:100%}
-  .alert .big{font-size:44px;font-weight:700;margin:0;line-height:1.15}
+  .alert .big{font-size:38px;font-weight:700;margin:0;line-height:1.15}
   .alert .big .proto-word{color:var(--amber)}
   .alert p{font-size:20px;color:var(--muted);line-height:1.5;margin:16px 0}
   .alert .notify{font-size:23px;font-weight:700;color:var(--amber);margin:14px 0 4px}
@@ -236,6 +236,22 @@
   .feedback .why{font-size:19px;color:var(--muted);margin:12px 0 18px;line-height:1.4}
   .feedback .menu button{justify-content:center;font-size:24px;min-height:64px;text-align:center}
 
+  /* Stationary-after-fall timer + fall location */
+  .stationary-line{font-size:27px;font-weight:700;color:var(--amber);margin:12px 0 0;line-height:1.25;font-variant-numeric:tabular-nums}
+  .stationary-line .longest{font-size:19px;color:var(--muted);font-weight:700}
+  .location-line{font-size:16px;color:var(--muted);margin:8px 0 0;line-height:1.45;word-break:break-word}
+  .location-line b{color:var(--ink)}
+  .location-line a,.log-item a{color:var(--mint);font-weight:700}
+  .test-badge{display:none;font-size:15px;font-weight:700;color:#000;background:var(--amber);
+    border-radius:999px;padding:4px 14px;margin:0 auto 10px;width:fit-content}
+  .test-badge.show{display:block}
+  .alert .stationary-line{margin:4px 0 12px}
+  .alert .location-box{font-size:17px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);
+    border-radius:16px;padding:12px 14px;margin:0 0 16px;line-height:1.5;word-break:break-word}
+  .feedback .summary-line{font-size:18px;color:var(--muted);line-height:1.5;margin:0 0 18px;word-break:break-word}
+  .feedback .summary-line b{color:var(--amber)}
+  .feedback .summary-line a{color:var(--mint);font-weight:700}
+
   @media (max-width:430px){
     .stage{height:100%;height:100dvh}
     .screen{padding:18px 16px 12px}
@@ -246,8 +262,9 @@
     .brand h1{font-size:25px}
     .status{font-size:20px}
     .readout .v{font-size:31px}
-    .checkin .q{font-size:44px}
-    .count{font-size:84px}
+    .checkin .q{font-size:40px}
+    .count{font-size:68px}
+    .stationary-line{font-size:23px}
     button{font-size:19px}
     .foot{padding-left:18px;padding-right:18px}
   }
@@ -363,7 +380,7 @@
   <!-- ============ SIMULATE ============ -->
   <section class="screen" id="screen-sim" aria-label="Test simulations" hidden>
     <h2 class="screen-title">Test simulations</h2>
-    <p class="sub">Synthetic motion is fed through the same detection stages as the real sensors. Watch the stage tracker on the home screen. A simulation that reaches an alert sends a <b>TEST</b> phone notification.</p>
+    <p class="sub">Synthetic motion is fed through the same detection stages as the real sensors. Watch the stage tracker on the home screen, then the <b>stationary timer</b> and fall location on the check-in screen. A simulation that reaches an alert sends a <b>TEST</b> phone notification with both included.</p>
     <nav class="menu" aria-label="Simulations">
       <button class="primary" id="sim-fall">Simulate a fall <span class="hint">should ask “Are you okay?”</span></button>
       <button id="sim-sit">Simulate hard sit / bend <span class="hint">should not alert</span></button>
@@ -375,8 +392,11 @@
   <!-- ============ CHECK-IN ============ -->
   <section class="screen" id="screen-checkin" aria-label="Check-in" hidden>
     <div class="checkin">
+      <p class="test-badge" id="checkin-test-badge">TEST simulation</p>
       <p class="q">Are you okay?</p>
       <p class="why">We noticed a possible fall.<br>Choose below, or a phone alert will be sent when the timer ends.</p>
+      <p class="stationary-line" id="checkin-stationary" role="status">Stationary for 0:00</p>
+      <p class="location-line" id="checkin-location">Location unavailable</p>
       <div class="count"><span id="count-num">30</span><small> sec</small></div>
       <div class="bar" aria-hidden="true"><i id="count-bar" style="width:100%"></i></div>
       <nav class="menu" aria-label="Check-in choices">
@@ -391,6 +411,7 @@
     <div class="feedback">
       <p class="q">Glad you’re okay.</p>
       <p class="why">What happened? Your answer is saved in the event log and helps tune false alarms.</p>
+      <p class="summary-line" id="feedback-summary"></p>
       <nav class="menu" aria-label="False alarm reason">
         <button data-reason="Sat down hard">Sat down hard</button>
         <button data-reason="Bent over">Bent over</button>
@@ -407,7 +428,9 @@
       <p class="big"><span id="alert-title">Sending alert…</span><br><span class="proto-word">(prototype)</span></p>
       <p class="notify" id="alert-notify" role="status">Sending phone notification…</p>
       <p id="alert-reason">Help was requested.</p>
+      <p class="stationary-line" id="alert-stationary" role="status">Stationary for 0:00</p>
       <div class="meta" id="alert-meta"></div>
+      <div class="location-box" id="alert-location">Location unavailable</div>
       <p>Phone alerts go through <b>ntfy</b> to everyone subscribed to your topic. This is a development prototype, not a monitored medical alarm or a certified medical device.</p>
       <nav class="menu"><button class="primary" id="btn-alert-done">Back to monitoring</button></nav>
     </div>
@@ -452,6 +475,12 @@
       <div class="desc">Alerts are sent to ntfy.sh/<span class="topic-echo" id="ntfy-topic-echo">…</span></div>
       <button class="ntfy-test" id="btn-test-ntfy">Send test notification</button>
       <p class="ntfy-status" id="ntfy-status" role="status"></p>
+    </div>
+
+    <div class="setting">
+      <div class="label"><label for="place-label">Place label</label></div>
+      <div class="desc">Optional name for where the wearer usually is, e.g. <b>Home</b>. Shown with the fall location on screen, in the event log and in phone alerts. Saved on this device.</div>
+      <input type="text" id="place-label" value="" placeholder="e.g. Home" maxlength="40" autocomplete="off" aria-label="Place label" />
     </div>
 
     <div class="setting">
@@ -557,6 +586,14 @@
     }
   } catch(e){}
   function clamp(k, v){ return Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)); }
+  /* Optional place label (e.g. "Home") shown with every fall location. */
+  var placeLabel = "";
+  try { placeLabel = String(localStorage.getItem("easelife-fall-place-label-v1") || "").slice(0, 40); } catch(e){}
+  function savePlaceLabel(v){
+    placeLabel = String(v == null ? "" : v).replace(/^\s+|\s+$/g, "").slice(0, 40);
+    try { localStorage.setItem("easelife-fall-place-label-v1", placeLabel); } catch(e){}
+    renderLocationDisplays();
+  }
   function presetLabel(){
     return settings.preset === "custom" ? "Custom" : PRESETS[settings.preset].label;
   }
@@ -589,6 +626,9 @@
       voiceBtn.textContent = "Voice: " + (settings.voice ? "On" : "Off");
       voiceBtn.setAttribute("aria-pressed", settings.voice ? "true" : "false");
     }
+    var placeInput = $("place-label");
+    if (placeInput && document.activeElement !== placeInput && placeInput.value !== placeLabel)
+      placeInput.value = placeLabel;
     renderTopic();
     renderSummary();
   }
@@ -816,12 +856,14 @@
 
   /* ---------- Event log (session only) ---------- */
   var events = [];
-  function logEvent(type, outcome, peakG, peakGyro, source, reason){
+  function logEvent(type, outcome, peakG, peakGyro, source, reason, extra){
     var ev = {
       time: new Date().toISOString(), type: type, outcome: outcome,
       peakG: round2(peakG), peakGyroDegPerSec: Math.round(peakGyro || 0), source: source
     };
     if (reason) ev.falseAlarmReason = reason;
+    if (extra && extra.stationary) ev.stationaryAfterFall = extra.stationary;
+    if (extra && extra.location !== undefined) ev.location = extra.location;
     events.unshift(ev);
     lastEvent = { time: ev.time, type: type, outcome: outcome };
     storeSet("easelife-fall-last-event-v1", lastEvent);
@@ -839,14 +881,20 @@
     list.innerHTML = events.map(function(ev){
       var t = new Date(ev.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
       var d = new Date(ev.time).toLocaleDateString([], {day:"numeric",month:"short"});
+      var extra = '';
+      if (ev.stationaryAfterFall)
+        extra += '<div class="detail">Stationary after fall: '+esc(stationaryLogText(ev.stationaryAfterFall))+'</div>';
+      if (ev.location !== undefined)
+        extra += '<div class="detail">'+locationHtml(ev.location)+'</div>';
       return '<div class="log-item"><div class="top"><span>'+esc(ev.type)+'</span><time>'+d+' '+t+'</time></div>'
-        + '<div class="detail">'+esc(ev.outcome)+(ev.falseAlarmReason ? ' · Reason: '+esc(ev.falseAlarmReason) : '')+' · Peak '+ev.peakG.toFixed(2)+' g · Rotation '+ev.peakGyroDegPerSec+'°/s · '+esc(ev.source)+'</div></div>';
+        + '<div class="detail">'+esc(ev.outcome)+(ev.falseAlarmReason ? ' · Reason: '+esc(ev.falseAlarmReason) : '')+' · Peak '+ev.peakG.toFixed(2)+' g · Rotation '+ev.peakGyroDegPerSec+'°/s · '+esc(ev.source)+'</div>'
+        + extra + '</div>';
     }).join("");
   }
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
   $("btn-copy-log").addEventListener("click", function(){
-    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", exportedAt:new Date().toISOString(), settings:settings, sensitivity:presetLabel(), setup:setupState, calibrated:!!calibration, queuedAlerts:alertQueue.length, ntfyTopic:ntfyTopic, events:events}, null, 2);
+    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", exportedAt:new Date().toISOString(), settings:settings, sensitivity:presetLabel(), setup:setupState, calibrated:!!calibration, placeLabel:placeLabel, queuedAlerts:alertQueue.length, ntfyTopic:ntfyTopic, events:events}, null, 2);
     function done(ok){ $("log-toast").textContent = ok ? "Log copied as JSON." : "Copy was blocked by the browser."; }
     var clip = null;
     try { clip = navigator.clipboard; } catch(e){}
@@ -891,19 +939,93 @@
             accuracy: Math.round(pos.coords.accuracy || 0), at: new Date().toISOString()
           };
           storeSet("easelife-fall-last-location-v1", lastLocation);
+          if (typeof pending !== "undefined" && pending) pending.location = locationSnapshot();
+          renderLocationDisplays();
           finish(lastLocation);
         } catch(e){ finish(null); }
       }, function(){ finish(null); },
       { timeout: 8000, maximumAge: 60000, enableHighAccuracy: false });
     } catch(e){ finish(null); }
   }
-  function locationLine(){
-    if (!lastLocation || typeof lastLocation.lat !== "number") return "Location: not available";
-    var ageMin = Math.max(0, Math.round((Date.now() - new Date(lastLocation.at).getTime()) / 60000));
-    return "Location: https://maps.google.com/?q=" +
-      lastLocation.lat.toFixed(6) + "," + lastLocation.lon.toFixed(6) +
-      " (accuracy ±" + lastLocation.accuracy + " m, " +
-      (ageMin === 0 ? "just now" : ageMin + " min ago") + ")";
+  /* Snapshot of where the fall happened, for screens, log and ntfy.
+     Null when no fix has ever been stored; callers show
+     "Location unavailable" (plus the place label, if set). */
+  function locationSnapshot(){
+    if (!lastLocation || typeof lastLocation.lat !== "number" ||
+        typeof lastLocation.lon !== "number") return null;
+    return {
+      placeLabel: placeLabel || null,
+      latitude: Math.round(lastLocation.lat * 1000000) / 1000000,
+      longitude: Math.round(lastLocation.lon * 1000000) / 1000000,
+      accuracyMetres: (typeof lastLocation.accuracy === "number" ? lastLocation.accuracy : null),
+      capturedAt: lastLocation.at || null,
+      mapsUrl: "https://maps.google.com/?q=" +
+        lastLocation.lat.toFixed(6) + "," + lastLocation.lon.toFixed(6)
+    };
+  }
+  function locationAgeText(snap){
+    if (!snap || !snap.capturedAt) return "";
+    var sec = Math.max(0, Math.round((Date.now() - new Date(snap.capturedAt).getTime()) / 1000));
+    if (sec < 45) return "just now";
+    if (sec < 3600) return Math.round(sec / 60) + " min ago";
+    if (sec < 86400) return Math.round(sec / 360) / 10 + " hours ago";
+    return Math.round(sec / 8640) / 10 + " days ago";
+  }
+  function locationIsStale(snap){
+    if (!snap || !snap.capturedAt) return false;
+    return (Date.now() - new Date(snap.capturedAt).getTime()) > 120000;
+  }
+  function locationCoordsText(snap){
+    return snap.latitude.toFixed(6) + ", " + snap.longitude.toFixed(6) +
+      (snap.accuracyMetres != null ? " (±" + snap.accuracyMetres + " m)" : "");
+  }
+  function locationWhenText(snap){
+    if (!snap || !snap.capturedAt) return "";
+    return new Date(snap.capturedAt).toLocaleString([], {
+      day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", second:"2-digit"
+    }) + " (" + locationAgeText(snap) + ")";
+  }
+  /* Plain text for ntfy bodies. */
+  function locationText(snap){
+    if (snap === undefined) snap = locationSnapshot();
+    if (!snap) return "Location: unavailable" +
+      (placeLabel ? "\nPlace label: " + placeLabel : "");
+    return (locationIsStale(snap) ? "Last known location: " : "Location: ") +
+      (snap.placeLabel ? snap.placeLabel + " - " : "") + locationCoordsText(snap) + "\n" +
+      "Location captured: " + locationWhenText(snap) + "\n" +
+      "Map: " + snap.mapsUrl;
+  }
+  function locationLine(){ return locationText(locationSnapshot()); }
+  /* HTML for check-in / alert / feedback / log. */
+  function locationHtml(snap){
+    if (snap === undefined) snap = locationSnapshot();
+    if (!snap) return "<b>Location unavailable</b>" +
+      (placeLabel ? " · Place label: <b>" + esc(placeLabel) + "</b>" : "");
+    return (locationIsStale(snap) ? "Last known location: " : "Location: ") +
+      (snap.placeLabel ? "<b>" + esc(snap.placeLabel) + "</b> · " : "") +
+      "<b>" + esc(locationCoordsText(snap)) + "</b><br>" +
+      esc(locationWhenText(snap)) +
+      ' · <a href="' + esc(snap.mapsUrl) + '" target="_blank" rel="noopener">Open in Google Maps</a>';
+  }
+  function renderLocationDisplays(){
+    var snap = (typeof pending !== "undefined" && pending && pending.location !== undefined)
+      ? pending.location : locationSnapshot();
+    var checkin = $("checkin-location");
+    if (checkin) checkin.innerHTML = locationHtml(snap);
+    var alertBox = $("alert-location");
+    if (alertBox) alertBox.innerHTML = locationHtml(snap);
+  }
+  /* Capture GPS at fall time without ever blocking the check-in: only
+     refresh when permission was already granted in setup (or a fix is
+     already stored), so no permission prompt covers the answer buttons.
+     At alert time notifyFall always requests a fresh fix in the
+     background; the alert itself is sent immediately either way. */
+  function captureFallLocation(){
+    renderLocationDisplays();
+    if ((typeof setupState !== "undefined" && setupState.steps && setupState.steps.location) ||
+        lastLocation) {
+      requestLocation(null);
+    }
   }
   function batteryLine(){
     if (!batteryInfo) return null;
@@ -1042,12 +1164,22 @@
        background for the next alert. Neither ever blocks this alert. */
     requestLocation(null);
     refreshBattery();
+    var stat = p.stationary || stationarySnapshot();
     var body = (isSim ? "TEST simulation - not a real fall.\n" : "")
       + "Outcome: " + outcome + "\n"
       + "Time: " + p.at.toLocaleString() + "\n"
+      + (p.impactAt ? "Impact time: " + p.impactAt.toLocaleString() + "\n" : "")
+      + "Stationary after fall: " + durationWords(stat ? stat.currentSeconds : 0) + "\n"
+      + (stat && stat.longestContinuousSeconds !== stat.currentSeconds
+          ? "Longest continuous stationary: " + durationWords(stat.longestContinuousSeconds) +
+            " (" + formatClock(stat.longestContinuousSeconds) + ")\n" : "")
+      + (stat && stat.totalSeconds !== stat.currentSeconds &&
+         stat.totalSeconds !== stat.longestContinuousSeconds
+          ? "Total stationary time: " + durationWords(stat.totalSeconds) + "\n" : "")
+      + "Currently stationary: " + (stat && stat.currentlyStationary ? "yes" : "no") + "\n"
       + "Peak acceleration: " + p.peakG.toFixed(2) + " g\n"
       + "Peak rotation: " + Math.round(p.peakGyro) + " deg/s\n"
-      + locationLine() + "\n"
+      + locationText(p.location !== undefined ? p.location : locationSnapshot()) + "\n"
       + (batteryLine() ? batteryLine() + "\n" : "")
       + "Source: " + p.source;
     sendNtfy({ topic: topic, title: title, body: body, priority: "5", tags: "warning", kind: "fall" },
@@ -1068,11 +1200,123 @@
     return topic;
   }
 
+  /* ---------- Stationary-after-fall tracking ----------
+     Starts at impact detection. A sample counts as still with the same
+     thresholds as detection stage 4 (gyro < 35 deg/s and acceleration
+     within 0.18 g of 1 g); significant movement (gyro > 120 deg/s or
+     acceleration more than 0.5 g from 1 g) ends the current period and
+     resets the live counter to 0:00. The longest continuous period and
+     the total still time are kept, so movement followed by stillness
+     again shows current + longest. A 250 ms tick keeps the counter
+     running on the check-in/alert screens even between samples (and in
+     simulations, where the last samples are still). */
+  var stationary = null;
+  function formatClock(totalSec){
+    totalSec = Math.max(0, Math.floor(totalSec || 0));
+    var h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60),
+        sec = totalSec % 60;
+    var mm = (h && m < 10 ? "0" : "") + m;
+    var ss = (sec < 10 ? "0" : "") + sec;
+    return (h ? h + ":" : "") + mm + ":" + ss;
+  }
+  function durationWords(totalSec){
+    totalSec = Math.max(0, Math.round(totalSec || 0));
+    if (totalSec < 60) return totalSec + (totalSec === 1 ? " second" : " seconds");
+    var m = Math.floor(totalSec / 60), sec = totalSec % 60;
+    return m + " min " + sec + " sec (" + totalSec + " seconds)";
+  }
+  function startStationaryTracking(source){
+    stationary = {
+      source: source, impactAt: new Date(),
+      isStill: false, everStill: false, currentSince: 0,
+      longestSec: 0, totalCompletedSec: 0
+    };
+    renderStationary();
+  }
+  function endStationaryPeriod(now){
+    if (stationary && stationary.isStill && stationary.currentSince) {
+      var dur = Math.max(0, (now - stationary.currentSince) / 1000);
+      stationary.longestSec = Math.max(stationary.longestSec, dur);
+      stationary.totalCompletedSec += dur;
+    }
+    if (stationary) { stationary.isStill = false; stationary.currentSince = 0; }
+  }
+  function updateStationarySample(s, now){
+    if (!stationary) return;
+    var still = s.gyro < 35 && Math.abs(s.g - 1) < 0.18;
+    var moving = s.gyro > 120 || Math.abs(s.g - 1) > 0.5;
+    if (still) {
+      if (!stationary.isStill) {
+        stationary.isStill = true;
+        stationary.everStill = true;
+        stationary.currentSince = now;
+      }
+    } else if (moving || stationary.isStill) {
+      /* Significant movement (or leaving the still band) resets the
+         live counter; longest/total are preserved. */
+      endStationaryPeriod(now);
+    }
+    renderStationary();
+  }
+  function stationarySnapshot(){
+    if (!stationary) return null;
+    var now = nowMs();
+    var current = (stationary.isStill && stationary.currentSince)
+      ? Math.max(0, (now - stationary.currentSince) / 1000) : 0;
+    var longest = Math.max(stationary.longestSec, current);
+    return {
+      currentSeconds: Math.floor(current),
+      longestContinuousSeconds: Math.floor(longest),
+      totalSeconds: Math.floor(stationary.totalCompletedSec + current),
+      currentlyStationary: !!stationary.isStill,
+      everStationary: !!stationary.everStill,
+      impactAt: stationary.impactAt ? stationary.impactAt.toISOString() : null
+    };
+  }
+  function stationaryText(snap){
+    if (!snap) return "Stationary for 0:00";
+    if (snap.currentlyStationary) {
+      var text = "Stationary for " + formatClock(snap.currentSeconds);
+      if (snap.longestContinuousSeconds > snap.currentSeconds + 1)
+        text += ' <span class="longest">· longest ' +
+          formatClock(snap.longestContinuousSeconds) + "</span>";
+      return text;
+    }
+    if (snap.everStationary)
+      return 'Stationary for 0:00 <span class="longest">(moving now) · longest ' +
+        formatClock(snap.longestContinuousSeconds) + " · total " +
+        formatClock(snap.totalSeconds) + "</span>";
+    return 'Stationary for 0:00 <span class="longest">· waiting for stillness</span>';
+  }
+  function stationaryLogText(snap){
+    if (!snap) return "0 seconds";
+    var text = durationWords(snap.totalSeconds) + " total" +
+      " · longest continuous " + formatClock(snap.longestContinuousSeconds) +
+      " · current " + formatClock(snap.currentSeconds) +
+      (snap.currentlyStationary ? " (still stationary)" : " (moving)");
+    return text;
+  }
+  function renderStationary(){
+    var snap = stationarySnapshot();
+    var html = stationaryText(snap);
+    var checkin = $("checkin-stationary");
+    if (checkin) checkin.innerHTML = html;
+    var alertEl = $("alert-stationary");
+    if (alertEl) alertEl.innerHTML = html;
+  }
+  setInterval(function(){
+    if (stationary && (current === "checkin" || current === "alert")) renderStationary();
+  }, 250);
+
   /* ---------- Detection state machine ---------- */
   var det = null;
   function resetDetector(){
     det = { state:"idle", candidateStart:0, impactTime:0, tiltTime:0, stillSince:0,
             preTilt:0, baselineTilt:0, peakG:0, peakGyro:0, source:"sensors", moveSince:0 };
+    /* Keep the stationary timer alive across check-in/feedback/alert;
+       it is cleared when the outcome is finished. */
+    if (current !== "checkin" && current !== "feedback" && current !== "alert")
+      stationary = null;
     setStages(0);
   }
   resetDetector();
@@ -1092,7 +1336,13 @@
   function processSample(s){
     /* s: {g, gyro, tilt, source} — tilt = degrees from upright/baseline */
     updateReadouts(s);
-    if (current === "checkin" || current === "alert") return;
+    if (current === "checkin" || current === "alert") {
+      /* Detection is paused, but the stationary timer keeps tracking:
+         significant movement resets the live counter to 0:00. */
+      updateStationarySample(s, nowMs());
+      return;
+    }
+    if (current === "feedback") return; /* outcome chosen; timer frozen */
     var now = nowMs();
 
     if (det.state === "idle"){
@@ -1108,6 +1358,7 @@
 
     det.peakG = Math.max(det.peakG, s.g);
     det.peakGyro = Math.max(det.peakGyro, s.gyro);
+    updateStationarySample(s, now);
 
     if (det.state === "candidate"){
       if (s.g >= settings.impact) registerImpact(s, now);
@@ -1123,7 +1374,8 @@
         setStatus("Possible fall — checking stillness…",
           "Impact and tilt change seen. Waiting " + settings.stillness + "s of stillness.", "warn");
       } else if (now - det.impactTime > 3000){
-        logEvent("Impact, no fall pattern", "No alert — orientation recovered", det.peakG, det.peakGyro, det.source);
+        logEvent("Impact, no fall pattern", "No alert — orientation recovered", det.peakG, det.peakGyro, det.source,
+          null, { stationary: stationarySnapshot(), location: locationSnapshot() });
         resetDetector();
         setStatus(monitoringLabel(), "Impact seen, but orientation recovered. No alert.", "on");
       }
@@ -1134,14 +1386,15 @@
         if (!det.stillSince) det.stillSince = now;
         det.moveSince = 0;
         var waited = (now - det.stillSince)/1000;
-        setStatus("Possible fall — person still (" + waited.toFixed(1) + "s)…",
+        setStatus("Possible fall — stationary for " + formatClock(waited) + "…",
           "If stillness continues, we will ask “Are you okay?”", "warn");
         if (waited >= settings.stillness) triggerCheckin();
       } else if (s.gyro > 120 || Math.abs(s.g-1) > 0.5){
         if (!det.moveSince) det.moveSince = now;
         det.stillSince = 0;
         if (now - det.moveSince > 800){
-          logEvent("Possible fall, movement resumed", "No alert — movement resumed", det.peakG, det.peakGyro, det.source);
+          logEvent("Possible fall, movement resumed", "No alert — movement resumed", det.peakG, det.peakGyro, det.source,
+            null, { stationary: stationarySnapshot(), location: locationSnapshot() });
           resetDetector();
           setStatus(monitoringLabel(), "Movement resumed after the impact. No alert.", "on");
         }
@@ -1149,13 +1402,15 @@
         det.stillSince = 0;
       }
       if (det.state === "stillness" && now - det.tiltTime > 12000){
-        logEvent("Possible fall, inconclusive", "No alert — stillness not confirmed", det.peakG, det.peakGyro, det.source);
+        logEvent("Possible fall, inconclusive", "No alert — stillness not confirmed", det.peakG, det.peakGyro, det.source,
+          null, { stationary: stationarySnapshot(), location: locationSnapshot() });
         resetDetector();
         setStatus(monitoringLabel(), "Could not confirm stillness. No alert.", "on");
       }
     }
   }
   function startCandidate(s, now){
+    stationary = null; /* fresh fall candidate; timer starts at impact */
     det.state = "candidate"; det.candidateStart = now;
     det.preTilt = det.baselineTilt; det.peakG = s.g; det.peakGyro = s.gyro; det.source = s.source;
     setStages(1, 2);
@@ -1163,6 +1418,7 @@
   }
   function registerImpact(s, now){
     det.state = "impacted"; det.impactTime = now;
+    if (!stationary) startStationaryTracking(s.source);
     det.peakG = Math.max(det.peakG, s.g);
     setStages(2, 3);
     setStatus("Impact detected (" + det.peakG.toFixed(2) + " g)…", "Watching for a tilt change.", "warn");
@@ -1200,9 +1456,16 @@
   }
   function triggerCheckin(){
     stopSimulation();
-    pending = { peakG: det.peakG, peakGyro: det.peakGyro, source: det.source, at: new Date() };
+    pending = { peakG: det.peakG, peakGyro: det.peakGyro, source: det.source, at: new Date(),
+                impactAt: stationary ? stationary.impactAt : null,
+                stationary: stationarySnapshot(), location: locationSnapshot() };
     setStages(4);
     navStack = [];
+    var badge = $("checkin-test-badge");
+    if (badge) badge.className = "test-badge" +
+      (/^simulation/i.test(String(det.source || "")) ? " show" : "");
+    renderStationary();
+    captureFallLocation(); /* guarded GPS refresh; never blocks check-in */
     show("checkin", "btn-okay");
     speakCheckin();
     var left = settings.countdown;
@@ -1223,17 +1486,25 @@
     stopSpeaking();
     var p = pending || {peakG:0, peakGyro:0, source:"sensors", at:new Date()};
     pending = null;
+    /* Freeze stationary duration + location at the outcome moment;
+       the alert screen counter keeps running live after this. */
+    p.stationary = stationarySnapshot() || p.stationary || null;
+    if (p.location === undefined) p.location = locationSnapshot();
     resetDetector();
     if (how === "okay"){
       /* Ask why, so false alarms can be tuned; the event is logged with
          the chosen reason (or without one if skipped). */
       pendingFeedback = p;
+      var summary = $("feedback-summary");
+      if (summary) summary.innerHTML =
+        "<b>" + stationaryText(p.stationary) + "</b><br>" + locationHtml(p.location);
       navStack = [];
       show("feedback");
     } else {
       var reason = how === "help" ? "“I need help” was selected." : "No response within " + settings.countdown + " seconds.";
       logEvent("Possible fall", how === "help" ? "Help requested — phone alert" : "No response — phone alert",
-               p.peakG, p.peakGyro, p.source);
+               p.peakG, p.peakGyro, p.source, null,
+               { stationary: p.stationary, location: p.location });
       $("alert-title").textContent = "Sending alert…";
       var note = $("alert-notify");
       note.textContent = "Sending phone notification…";
@@ -1242,10 +1513,13 @@
       var topic = notifyFall(p, how);
       $("alert-meta").innerHTML =
         "Detected " + p.at.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}) +
+        (p.impactAt ? " · Impact " + p.impactAt.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "") +
         " · Peak " + p.peakG.toFixed(2) + " g · Rotation " + Math.round(p.peakGyro) + "°/s<br>Source: " + esc(p.source) +
-        "<br>" + esc(locationLine()) +
         (batteryLine() ? "<br>" + esc(batteryLine()) : "") +
         "<br>Phone alerts: ntfy.sh/" + esc(topic);
+      var alertLoc = $("alert-location");
+      if (alertLoc) alertLoc.innerHTML = locationHtml(p.location);
+      renderStationary();
       show("alert", "btn-alert-done");
     }
   }
@@ -1253,7 +1527,10 @@
     var p = pendingFeedback || {peakG:0, peakGyro:0, source:"sensors", at:new Date()};
     pendingFeedback = null;
     logEvent("Possible fall", "Cancelled — “I’m okay” (false alarm)",
-             p.peakG, p.peakGyro, p.source, reason || null);
+             p.peakG, p.peakGyro, p.source, reason || null,
+             { stationary: p.stationary || null,
+               location: p.location !== undefined ? p.location : locationSnapshot() });
+    stationary = null;
     navStack = [];
     show("home", "btn-sensors");
     setStatus(monitoringLabel(),
@@ -1267,6 +1544,7 @@
   $("btn-okay").addEventListener("click", function(){ resolveCheckin("okay"); });
   $("btn-help").addEventListener("click", function(){ resolveCheckin("help"); });
   $("btn-alert-done").addEventListener("click", function(){
+    stationary = null;
     show("home", "btn-sensors");
     setStatus(monitoringLabel(), "Alert logged. Monitoring resumed.", sensorsOn ? "on" : "");
   });
@@ -1474,7 +1752,8 @@
         stopSimulation();
         if (current !== "checkin" && current !== "alert"){
           if (kind === "sit"){
-            logEvent("Hard sit / bend", "No alert — below fall pattern", peakG, peakGyro, label);
+            logEvent("Hard sit / bend", "No alert — below fall pattern", peakG, peakGyro, label,
+              null, { location: locationSnapshot() });
             setStatus("No alert — as expected", "The hard sit / bend stayed below the fall pattern. Monitoring is off; start sensors or run another test.", "");
           } else {
             setStatus("Simulation ended", "No check-in was triggered. Try lowering the impact threshold in Settings.", "");
@@ -1564,7 +1843,10 @@
     requestLocation(function(loc){
       if (loc) {
         markSetupStep("location", true);
-        status.textContent = "Location ready ✓ Alerts will include a map link.";
+        var snap = locationSnapshot();
+        status.textContent = "Location ready ✓ " +
+          (snap ? locationCoordsText(snap) + ". " : "") +
+          "Alerts will include coordinates and a map link.";
         status.className = "cal-status";
       } else {
         status.textContent = "Location not granted. Alerts will still send without a map link.";
@@ -1576,6 +1858,18 @@
   $("setup-skip-btn").addEventListener("click", finishSetup);
   $("setup-prev-btn").addEventListener("click", function(){ showSetupStep(setupIndex - 1); });
   $("setup-next-btn").addEventListener("click", function(){ showSetupStep(setupIndex + 1); });
+  var placeInput = $("place-label");
+  if (placeInput) {
+    placeInput.value = placeLabel;
+    placeInput.addEventListener("input", function(){ savePlaceLabel(placeInput.value); });
+    placeInput.addEventListener("change", function(){
+      savePlaceLabel(placeInput.value);
+      placeInput.value = placeLabel;
+    });
+    placeInput.addEventListener("keydown", function(e){
+      if (e.key === "Enter") { e.preventDefault(); savePlaceLabel(placeInput.value); placeInput.value = placeLabel; }
+    });
+  }
   var topicInput = $("ntfy-topic");
   topicInput.addEventListener("input", function(){
     var cleaned = cleanTopic(topicInput.value);
@@ -1646,6 +1940,7 @@
   renderCalibration();
   renderQueue();
   renderSummary();
+  renderLocationDisplays();
   if (setupState.done) {
     show("home", "btn-sensors");
   } else {
