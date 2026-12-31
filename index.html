@@ -116,7 +116,7 @@
 
   .menu{display:flex;flex-direction:column;gap:11px;margin-top:14px}
   #screen-home .menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-  #screen-home .menu button{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:74px;font-size:21px}
+  #screen-home .menu button{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:60px;font-size:20px;padding:8px 16px}
   #screen-home .menu button .hint{text-align:left}
   button{
     font:inherit;cursor:pointer;color:#f4fff8;color:var(--ink);
@@ -192,10 +192,55 @@
   .empty{font-size:19px;color:var(--muted);line-height:1.5;margin-top:18px}
   .toast{font-size:17px;font-weight:700;color:var(--mint);min-height:24px;margin-top:12px}
 
+  /* Home status summary */
+  .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 2px}
+  .summary .cell{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;min-width:0}
+  .summary .k{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+  .summary .v{font-size:17px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .summary .v.good{color:var(--mint)} .summary .v.bad{color:var(--amber)}
+  .queue-status{font-size:16px;font-weight:700;color:var(--amber);margin:8px 0 0;min-height:0}
+  .queue-status:empty{display:none}
+
+  /* Setup checklist: one step at a time so it fits the 600x600 display */
+  .step{display:none;background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
+  .step.active{display:block}
+  .setup-chips{display:flex;gap:6px;margin-top:10px}
+  .setup-chips span{flex:1;text-align:center;font-size:12.5px;font-weight:700;color:var(--muted);
+    border:1.5px solid var(--line);border-radius:10px;padding:6px 2px;background:var(--panel)}
+  .setup-chips span.done{color:#00240f;background:var(--mint);border-color:var(--mint)}
+  .setup-chips span.now{color:var(--amber);border-color:var(--amber)}
+  .setup-nav{display:flex;gap:10px;margin-top:14px}
+  .setup-nav button{flex:1;justify-content:center;text-align:center}
+  .setup-nav button[disabled]{opacity:.35}
+  .step .step-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .step .step-title{font-size:19px;font-weight:700}
+  .step .step-state{font-size:14px;font-weight:700;color:var(--amber);white-space:nowrap}
+  .step.done .step-state{color:var(--mint)}
+  .step .desc{font-size:14.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .step .desc b{color:var(--ink)} .step .desc .topic-echo{color:var(--mint);font-weight:700;word-break:break-all}
+  .step button{margin-top:10px;justify-content:center;text-align:center;min-height:52px;font-size:18px}
+  .step .row{display:flex;gap:10px}.step .row button{flex:1}
+  .setup-progress{font-size:17px;font-weight:700;color:var(--mint);margin:6px 0 0}
+
+  /* Sensitivity presets + toggles */
+  .preset-row{display:flex;gap:10px;margin-top:10px}
+  .preset-row button{flex:1;justify-content:center;text-align:center;min-height:52px;font-size:18px;padding:8px 4px}
+  button.selected{background:var(--mint);color:#00240f;border-color:var(--mint)}
+  button.selected:focus{background:#8affc4}
+  .cal-status{font-size:16px;font-weight:700;color:var(--mint);min-height:22px;margin:8px 0 0;line-height:1.35}
+  .cal-status.fail{color:var(--amber)}
+
+  /* False-alarm feedback */
+  .feedback{text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:100%}
+  .feedback .q{font-size:42px;font-weight:700;margin:0;line-height:1.15}
+  .feedback .why{font-size:19px;color:var(--muted);margin:12px 0 18px;line-height:1.4}
+  .feedback .menu button{justify-content:center;font-size:24px;min-height:64px;text-align:center}
+
   @media (max-width:430px){
     .stage{height:100%;height:100dvh}
     .screen{padding:18px 16px 12px}
     .readouts{grid-template-columns:1fr 1fr}
+    .summary{grid-template-columns:1fr 1fr}
     #screen-home .menu{grid-template-columns:1fr}
     #screen-home .menu button{flex-direction:row;align-items:center;justify-content:space-between;min-height:56px}
     .brand h1{font-size:25px}
@@ -224,6 +269,14 @@
     <p class="status"><span class="dot" id="status-dot"></span><span id="status-text">Sensors off</span></p>
     <p class="sub" id="status-sub">Start the glasses sensors, or run a simulation to test the flow.</p>
 
+    <div class="summary" aria-label="Status summary">
+      <div class="cell"><div class="k">Sensors</div><div class="v bad" id="sum-sensors">Off</div></div>
+      <div class="cell"><div class="k">Phone alerts</div><div class="v bad" id="sum-alerts">Not set</div></div>
+      <div class="cell"><div class="k">Sensitivity</div><div class="v" id="sum-sensitivity">Medium</div></div>
+      <div class="cell"><div class="k">Last event</div><div class="v" id="sum-last">None yet</div></div>
+    </div>
+    <p class="queue-status" id="queue-status" role="status"></p>
+
     <div class="readouts" aria-live="off">
       <div class="readout"><div class="k">Acceleration</div><div class="v"><span id="r-accel">–</span> <small>g</small></div></div>
       <div class="readout"><div class="k">Rotation</div><div class="v"><span id="r-gyro">–</span> <small>°/s</small></div></div>
@@ -240,9 +293,70 @@
 
     <nav class="menu" aria-label="Main menu">
       <button class="primary" id="btn-sensors">▶&nbsp; Start sensors <span class="hint" id="sensor-hint">glasses IMU</span></button>
+      <button id="btn-goto-setup">Setup checklist <span class="hint" id="setup-hint">first-run setup ›</span></button>
       <button id="btn-goto-sim">Test simulations <span class="hint">no glasses needed ›</span></button>
+      <button id="btn-calibrate-home">Calibrate <span class="hint">hold still 5 sec ›</span></button>
       <button id="btn-goto-log">Event log <span class="hint" id="log-count">0 events ›</span></button>
       <button id="btn-goto-settings">Settings <span class="hint">phone alerts · thresholds ›</span></button>
+    </nav>
+  </section>
+
+  <!-- ============ SETUP CHECKLIST ============ -->
+  <section class="screen" id="screen-setup" aria-label="Setup checklist" hidden>
+    <h2 class="screen-title">Setup checklist</h2>
+    <p class="sub">Five quick steps and EaseLife is ready to use. You can skip and finish later from the home screen.</p>
+    <p class="setup-progress" id="setup-progress" role="status">Step 1 of 5 · 0 done</p>
+    <div class="setup-chips" id="setup-chips" aria-hidden="true">
+      <span data-chip="sensors">1 Sensors</span><span data-chip="alerts">2 Alerts</span><span data-chip="sensitivity">3 Sensitivity</span><span data-chip="calibration">4 Calibrate</span><span data-chip="location">5 Location</span>
+    </div>
+
+    <div class="step" id="step-sensors">
+      <div class="step-head"><span class="step-title">1 · Sensors</span><span class="step-state" id="step-sensors-state">Not done</span></div>
+      <div class="desc">Allow motion access so the glasses IMU can watch for falls.</div>
+      <button id="setup-sensors-btn">Allow &amp; start sensors</button>
+    </div>
+
+    <div class="step" id="step-alerts">
+      <div class="step-head"><span class="step-title">2 · Phone alerts</span><span class="step-state" id="step-alerts-state">Not done</span></div>
+      <div class="desc">Install the free <b>ntfy</b> app on the phone that should get alerts, subscribe it to this private topic, then send a test:<br><span class="topic-echo" id="setup-topic">…</span></div>
+      <div class="row">
+        <button id="setup-test-btn">Send test notification</button>
+        <button id="setup-alerts-done-btn">Phone subscribed ✓</button>
+      </div>
+      <p class="ntfy-status" id="setup-ntfy-status" role="status"></p>
+    </div>
+
+    <div class="step" id="step-sensitivity">
+      <div class="step-head"><span class="step-title">3 · Sensitivity</span><span class="step-state" id="step-sensitivity-state">Not done</span></div>
+      <div class="desc">High catches gentler falls but asks more often. Medium suits most people. Fine-tune later in Settings.</div>
+      <div class="preset-row" role="group" aria-label="Sensitivity">
+        <button data-preset="low">Low</button>
+        <button data-preset="medium">Medium</button>
+        <button data-preset="high">High</button>
+      </div>
+    </div>
+
+    <div class="step" id="step-calibration">
+      <div class="step-head"><span class="step-title">4 · Calibration</span><span class="step-state" id="step-calibration-state">Not done</span></div>
+      <div class="desc">Wear the glasses, look straight ahead and hold still for 5 seconds. This stores your upright position.</div>
+      <button id="setup-calibrate-btn">Calibrate (5 sec still)</button>
+      <p class="cal-status" id="setup-cal-status" role="status"></p>
+    </div>
+
+    <div class="step" id="step-location">
+      <div class="step-head"><span class="step-title">5 · Location (optional)</span><span class="step-state" id="step-location-state">Not done</span></div>
+      <div class="desc">Adds a map link to phone alerts so help can find the wearer. Location is requested only here and when an alert fires.</div>
+      <button id="setup-location-btn">Allow location for alerts</button>
+      <p class="cal-status" id="setup-location-status" role="status"></p>
+    </div>
+
+    <div class="setup-nav">
+      <button id="setup-prev-btn">‹ Prev step</button>
+      <button id="setup-next-btn">Next step ›</button>
+    </div>
+    <nav class="menu back-row" aria-label="Setup actions">
+      <button class="primary" id="setup-finish-btn">Finish setup</button>
+      <button id="setup-skip-btn">Skip for now</button>
     </nav>
   </section>
 
@@ -268,6 +382,21 @@
       <nav class="menu" aria-label="Check-in choices">
         <button class="primary" id="btn-okay">I’m okay</button>
         <button class="danger" id="btn-help">I need help</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- ============ FALSE-ALARM FEEDBACK ============ -->
+  <section class="screen" id="screen-feedback" aria-label="What happened" hidden>
+    <div class="feedback">
+      <p class="q">Glad you’re okay.</p>
+      <p class="why">What happened? Your answer is saved in the event log and helps tune false alarms.</p>
+      <nav class="menu" aria-label="False alarm reason">
+        <button data-reason="Sat down hard">Sat down hard</button>
+        <button data-reason="Bent over">Bent over</button>
+        <button data-reason="Dropped glasses">Dropped glasses</button>
+        <button data-reason="Other">Other</button>
+        <button data-reason="">Skip</button>
       </nav>
     </div>
   </section>
@@ -301,6 +430,17 @@
   <section class="screen" id="screen-settings" aria-label="Settings" hidden>
     <h2 class="screen-title">Settings</h2>
     <p class="sub">Use ↑ ↓ to move, Enter to select. Saved on this device.</p>
+
+    <div class="setting">
+      <div class="label">Sensitivity</div>
+      <div class="desc">Presets set the impact threshold and stillness window together. Adjusting them by hand below switches to Custom.</div>
+      <div class="preset-row" role="group" aria-label="Sensitivity presets">
+        <button data-preset="low">Low</button>
+        <button data-preset="medium">Medium</button>
+        <button data-preset="high">High</button>
+      </div>
+      <div class="desc" id="preset-desc">Medium: impact 2.5 g · stillness 3 sec.</div>
+    </div>
 
     <div class="setting">
       <div class="label"><label for="ntfy-topic">Phone notifications (ntfy)</label></div>
@@ -344,7 +484,28 @@
       </div>
     </div>
 
+    <div class="setting">
+      <div class="label">Calibration</div>
+      <div class="desc" id="cal-desc">Wear the glasses, look straight ahead and hold still for 5 seconds to store your upright position.</div>
+      <button class="ntfy-test" id="btn-calibrate">Calibrate (5 sec still)</button>
+      <p class="cal-status" id="cal-status" role="status"></p>
+    </div>
+
+    <div class="setting">
+      <div class="label">Spoken check-in</div>
+      <div class="desc">Say “Are you okay?” out loud when a possible fall is detected, if this device supports speech.</div>
+      <button class="ntfy-test" id="btn-voice-toggle" aria-pressed="true">Voice: On</button>
+    </div>
+
+    <div class="setting">
+      <div class="label">Queued phone alerts</div>
+      <div class="desc" id="queue-desc">Alerts that could not be sent are kept here and retried when the app opens or the connection returns.</div>
+      <button class="ntfy-test" id="btn-retry-queue">Retry queued alerts now</button>
+      <p class="cal-status" id="queue-settings-status" role="status"></p>
+    </div>
+
     <nav class="menu back-row" aria-label="Settings actions">
+      <button id="btn-goto-setup2">Setup checklist <span class="hint">›</span></button>
       <button id="btn-reset-settings">Reset thresholds to defaults</button>
       <button data-back>‹ Back</button>
     </nav>
@@ -364,17 +525,49 @@
     return new Date().getTime();
   }
 
+  /* ---------- Small persisted-state helpers ---------- */
+  function storeGet(key, fallback){
+    try {
+      var raw = localStorage.getItem(key);
+      return raw == null ? fallback : JSON.parse(raw);
+    } catch(e){ return fallback; }
+  }
+  function storeSet(key, value){
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch(e){}
+  }
+
   /* ---------- Settings (persisted) ---------- */
   var DEFAULTS = { impact: 2.5, stillness: 3, countdown: 30 };
   var LIMITS   = { impact: [1.8, 4.0], stillness: [1, 10], countdown: [10, 60] };
-  var settings = { impact: DEFAULTS.impact, stillness: DEFAULTS.stillness, countdown: DEFAULTS.countdown };
+  var PRESETS = {
+    low:    { label: "Low",    impact: 3.2, stillness: 5 },
+    medium: { label: "Medium", impact: 2.5, stillness: 3 },
+    high:   { label: "High",   impact: 2.0, stillness: 2 }
+  };
+  var settings = { impact: DEFAULTS.impact, stillness: DEFAULTS.stillness, countdown: DEFAULTS.countdown,
+                   preset: "medium", voice: true };
   try {
     var saved = JSON.parse(localStorage.getItem("easelife-fall-settings-v1") || "null");
-    if (saved) Object.keys(DEFAULTS).forEach(function(k){
-      if (typeof saved[k] === "number") settings[k] = clamp(k, saved[k]);
-    });
+    if (saved) {
+      Object.keys(DEFAULTS).forEach(function(k){
+        if (typeof saved[k] === "number") settings[k] = clamp(k, saved[k]);
+      });
+      if (saved.preset === "custom" || PRESETS[saved.preset]) settings.preset = saved.preset;
+      if (typeof saved.voice === "boolean") settings.voice = saved.voice;
+    }
   } catch(e){}
   function clamp(k, v){ return Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)); }
+  function presetLabel(){
+    return settings.preset === "custom" ? "Custom" : PRESETS[settings.preset].label;
+  }
+  function applyPreset(name){
+    if (!PRESETS[name]) return;
+    settings.preset = name;
+    settings.impact = PRESETS[name].impact;
+    settings.stillness = PRESETS[name].stillness;
+    saveSettings();
+    markSetupStep("sensitivity", true);
+  }
   function saveSettings(){
     try { localStorage.setItem("easelife-fall-settings-v1", JSON.stringify(settings)); } catch(e){}
     renderSettings();
@@ -383,7 +576,21 @@
     $("set-impact").textContent = settings.impact.toFixed(1);
     $("set-stillness").textContent = settings.stillness;
     $("set-countdown").textContent = settings.countdown;
+    var desc = $("preset-desc");
+    if (desc) desc.textContent = presetLabel() + ": impact " + settings.impact.toFixed(1) +
+      " g · stillness " + settings.stillness + " sec.";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function(b){
+      var on = b.getAttribute("data-preset") === settings.preset;
+      b.className = on ? "selected" : "";
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var voiceBtn = $("btn-voice-toggle");
+    if (voiceBtn) {
+      voiceBtn.textContent = "Voice: " + (settings.voice ? "On" : "Off");
+      voiceBtn.setAttribute("aria-pressed", settings.voice ? "true" : "false");
+    }
     renderTopic();
+    renderSummary();
   }
 
   /* ---------- ntfy phone notifications ----------
@@ -421,17 +628,32 @@
   function persistTopic(){
     try { localStorage.setItem("easelife-fall-ntfy-topic-v1", ntfyTopic); } catch(e){}
   }
+  /* Phone alerts count as "ready" once a test notification has been sent
+     successfully (or the wearer confirms the phone is subscribed). Changing
+     the topic resets this until the new topic is tested. */
+  var notifReady = storeGet("easelife-fall-notif-ready-v1", false) === true;
+  function setNotifReady(on){
+    notifReady = !!on;
+    storeSet("easelife-fall-notif-ready-v1", notifReady);
+    if (notifReady) markSetupStep("alerts", true);
+    renderSummary();
+  }
   function renderTopic(){
     var input = $("ntfy-topic");
     if (input && document.activeElement !== input && input.value !== ntfyTopic) input.value = ntfyTopic;
     var echo = $("ntfy-topic-echo");
     if (echo) echo.textContent = ntfyTopic;
+    var setupEcho = $("setup-topic");
+    if (setupEcho) setupEcho.textContent = ntfyTopic;
   }
   /* Read the field, normalise it, persist it, and return the topic to send to. */
   function currentTopic(){
     var input = $("ntfy-topic");
     var cleaned = input ? cleanTopic(input.value) : "";
-    if (cleaned) ntfyTopic = cleaned;
+    if (cleaned && cleaned !== ntfyTopic) {
+      ntfyTopic = cleaned;
+      if (notifReady) setNotifReady(false);
+    }
     if (!ntfyTopic) ntfyTopic = generateTopic();
     persistTopic();
     if (input) input.value = ntfyTopic;
@@ -440,12 +662,12 @@
   }
 
   /* ---------- Screen navigation (D-pad friendly) ---------- */
-  var screens = ["home","sim","checkin","alert","log","settings"];
+  var screens = ["home","setup","sim","checkin","feedback","alert","log","settings"];
   var current = "home", navStack = [];
   function show(name, focusId){
     screens.forEach(function(s){ $("screen-"+s).hidden = (s !== name); });
     current = name;
-    $("foot").style.display = (name === "checkin" || name === "alert") ? "none" : "";
+    $("foot").style.display = (name === "checkin" || name === "feedback" || name === "alert") ? "none" : "";
     var target = focusId ? $(focusId) : firstFocusable(name);
     if (target) setTimeout(function(){
       try { target.focus({preventScroll:true}); }
@@ -462,6 +684,7 @@
   }
   function back(){
     if (current === "checkin" || current === "alert") return; // must answer check-in
+    if (current === "feedback") { resolveFeedback(""); return; } // back = skip reason
     var prev = navStack.pop() || "home";
     show(prev);
   }
@@ -495,14 +718,115 @@
     catch(e){ try { next.scrollIntoView(); } catch(e2){} }
   });
 
+  /* ---------- First-run setup checklist (persisted, skippable) ---------- */
+  var SETUP_STEPS = ["sensors","alerts","sensitivity","calibration","location"];
+  var setupState = storeGet("easelife-fall-setup-v1", null) || { done:false, steps:{} };
+  if (!setupState.steps) setupState.steps = {};
+  var setupIndex = 0; /* wizard: one checklist step on screen at a time */
+  function saveSetup(){ storeSet("easelife-fall-setup-v1", setupState); renderSetup(); }
+  function markSetupStep(step, on){
+    var changed = !!setupState.steps[step] !== !!on;
+    if (changed) {
+      setupState.steps[step] = !!on;
+      storeSet("easelife-fall-setup-v1", setupState);
+    }
+    /* Completing the step on screen moves the wizard to the next one. */
+    if (on && current === "setup" && SETUP_STEPS[setupIndex] === step &&
+        setupIndex < SETUP_STEPS.length - 1) {
+      setupIndex++;
+      renderSetup();
+      focusSetupStep();
+      return;
+    }
+    renderSetup();
+  }
+  function focusSetupStep(){
+    var box = $("step-" + SETUP_STEPS[setupIndex]);
+    var btn = box ? box.querySelector("button:not([disabled])") : null;
+    if (btn) setTimeout(function(){
+      try { btn.focus({preventScroll:true}); } catch(e){ try { btn.focus(); } catch(e2){} }
+    }, 30);
+  }
+  function showSetupStep(i){
+    setupIndex = Math.min(SETUP_STEPS.length - 1, Math.max(0, i));
+    renderSetup();
+    focusSetupStep();
+  }
+  function setupDoneCount(){
+    var n = 0;
+    SETUP_STEPS.forEach(function(s){ if (setupState.steps[s]) n++; });
+    return n;
+  }
+  function renderSetup(){
+    SETUP_STEPS.forEach(function(s, i){
+      var box = $("step-" + s), state = $("step-" + s + "-state");
+      var done = !!setupState.steps[s];
+      if (box) box.className = "step" + (done ? " done" : "") + (i === setupIndex ? " active" : "");
+      if (state) state.textContent = done ? "Done ✓" : (s === "location" ? "Optional" : "Not done");
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-chip]"), function(chip){
+      var s = chip.getAttribute("data-chip");
+      chip.className = setupState.steps[s] ? "done"
+        : (SETUP_STEPS[setupIndex] === s ? "now" : "");
+    });
+    var prog = $("setup-progress");
+    if (prog) prog.textContent = "Step " + (setupIndex + 1) + " of " + SETUP_STEPS.length +
+      " · " + setupDoneCount() + " done" + (setupState.done ? " · setup finished" : "");
+    var prev = $("setup-prev-btn"), next = $("setup-next-btn");
+    if (prev) prev.disabled = setupIndex === 0;
+    if (next) next.disabled = setupIndex === SETUP_STEPS.length - 1;
+    var hint = $("setup-hint");
+    if (hint) hint.textContent = setupState.done
+      ? setupDoneCount() + "/" + SETUP_STEPS.length + " done ›"
+      : "finish setup ›";
+    renderTopic();
+  }
+  function finishSetup(){
+    setupState.done = true;
+    saveSetup();
+    navStack = [];
+    show("home", "btn-sensors");
+    setStatus(monitoringLabel(),
+      sensorsOn ? "Setup finished. Monitoring is on." :
+        "Setup finished. Tap Start sensors when you are ready to monitor.",
+      sensorsOn ? "on" : "");
+  }
+
+  /* ---------- Home status summary ---------- */
+  var lastEvent = storeGet("easelife-fall-last-event-v1", null);
+  function renderSummary(){
+    var s = $("sum-sensors"), a = $("sum-alerts"), p = $("sum-sensitivity"), l = $("sum-last");
+    if (!s) return;
+    var on = (typeof sensorsOn !== "undefined" && sensorsOn);
+    s.textContent = on ? "On" : "Off";
+    s.className = "v " + (on ? "good" : "bad");
+    var queued = (typeof alertQueue !== "undefined" && alertQueue) ? alertQueue.length : 0;
+    a.textContent = queued ? queued + " queued" : (notifReady ? "Ready" : "Not set");
+    a.className = "v " + (notifReady && !queued ? "good" : "bad");
+    p.textContent = presetLabel();
+    if (lastEvent && lastEvent.type) {
+      var t = new Date(lastEvent.time);
+      l.textContent = lastEvent.type.replace("Possible fall", "Fall check") + " · " +
+        t.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+      l.title = lastEvent.type + " — " + (lastEvent.outcome || "");
+    } else {
+      l.textContent = "None yet";
+    }
+  }
+
   /* ---------- Event log (session only) ---------- */
   var events = [];
-  function logEvent(type, outcome, peakG, peakGyro, source){
-    events.unshift({
+  function logEvent(type, outcome, peakG, peakGyro, source, reason){
+    var ev = {
       time: new Date().toISOString(), type: type, outcome: outcome,
       peakG: round2(peakG), peakGyroDegPerSec: Math.round(peakGyro || 0), source: source
-    });
+    };
+    if (reason) ev.falseAlarmReason = reason;
+    events.unshift(ev);
+    lastEvent = { time: ev.time, type: type, outcome: outcome };
+    storeSet("easelife-fall-last-event-v1", lastEvent);
     renderLog();
+    renderSummary();
   }
   function round2(n){ return Math.round((n||0)*100)/100; }
   function renderLog(){
@@ -516,13 +840,13 @@
       var t = new Date(ev.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
       var d = new Date(ev.time).toLocaleDateString([], {day:"numeric",month:"short"});
       return '<div class="log-item"><div class="top"><span>'+esc(ev.type)+'</span><time>'+d+' '+t+'</time></div>'
-        + '<div class="detail">'+esc(ev.outcome)+' · Peak '+ev.peakG.toFixed(2)+' g · Rotation '+ev.peakGyroDegPerSec+'°/s · '+esc(ev.source)+'</div></div>';
+        + '<div class="detail">'+esc(ev.outcome)+(ev.falseAlarmReason ? ' · Reason: '+esc(ev.falseAlarmReason) : '')+' · Peak '+ev.peakG.toFixed(2)+' g · Rotation '+ev.peakGyroDegPerSec+'°/s · '+esc(ev.source)+'</div></div>';
     }).join("");
   }
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
   $("btn-copy-log").addEventListener("click", function(){
-    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", exportedAt:new Date().toISOString(), settings:settings, ntfyTopic:ntfyTopic, events:events}, null, 2);
+    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", exportedAt:new Date().toISOString(), settings:settings, sensitivity:presetLabel(), setup:setupState, calibrated:!!calibration, queuedAlerts:alertQueue.length, ntfyTopic:ntfyTopic, events:events}, null, 2);
     function done(ok){ $("log-toast").textContent = ok ? "Log copied as JSON." : "Copy was blocked by the browser."; }
     var clip = null;
     try { clip = navigator.clipboard; } catch(e){}
@@ -539,16 +863,133 @@
     events = []; renderLog(); $("log-toast").textContent = "Log cleared.";
   });
 
-  /* ---------- Sending to ntfy (never throws; done(ok) always fires) ---------- */
+  /* ---------- Location + battery for alert enrichment ----------
+     Location is requested only during setup and when an alert fires, and
+     never blocks an alert: the alert goes out immediately with the last
+     known position while a fresh fix is requested in the background. */
+  var lastLocation = storeGet("easelife-fall-last-location-v1", null);
+  var batteryInfo = null;
+  function refreshBattery(){
+    try {
+      if (navigator.getBattery) {
+        navigator.getBattery().then(function(b){
+          batteryInfo = { level: Math.round(b.level * 100), charging: !!b.charging };
+        }, function(){});
+      }
+    } catch(e){}
+  }
+  refreshBattery();
+  function requestLocation(done){
+    var finished = false;
+    function finish(loc){ if (!finished) { finished = true; if (done) done(loc); } }
+    try {
+      if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) { finish(null); return; }
+      navigator.geolocation.getCurrentPosition(function(pos){
+        try {
+          lastLocation = {
+            lat: pos.coords.latitude, lon: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy || 0), at: new Date().toISOString()
+          };
+          storeSet("easelife-fall-last-location-v1", lastLocation);
+          finish(lastLocation);
+        } catch(e){ finish(null); }
+      }, function(){ finish(null); },
+      { timeout: 8000, maximumAge: 60000, enableHighAccuracy: false });
+    } catch(e){ finish(null); }
+  }
+  function locationLine(){
+    if (!lastLocation || typeof lastLocation.lat !== "number") return "Location: not available";
+    var ageMin = Math.max(0, Math.round((Date.now() - new Date(lastLocation.at).getTime()) / 60000));
+    return "Location: https://maps.google.com/?q=" +
+      lastLocation.lat.toFixed(6) + "," + lastLocation.lon.toFixed(6) +
+      " (accuracy ±" + lastLocation.accuracy + " m, " +
+      (ageMin === 0 ? "just now" : ageMin + " min ago") + ")";
+  }
+  function batteryLine(){
+    if (!batteryInfo) return null;
+    return "Battery: " + batteryInfo.level + "%" + (batteryInfo.charging ? " (charging)" : "");
+  }
+
+  /* ---------- Offline / retry queue for phone alerts ----------
+     If an ntfy POST fails (no connection, timeout, server error) the alert
+     is kept in local storage and retried on next app open and whenever the
+     browser reports it is back online. */
+  var alertQueue = storeGet("easelife-fall-ntfy-queue-v1", []);
+  if (!alertQueue || typeof alertQueue.length !== "number") alertQueue = [];
+  var queueProcessing = false;
+  function saveQueue(){ storeSet("easelife-fall-ntfy-queue-v1", alertQueue); renderQueue(); }
+  function renderQueue(){
+    var n = alertQueue.length;
+    var home = $("queue-status");
+    if (home) home.textContent = n
+      ? "⚠ " + n + " phone alert" + (n === 1 ? "" : "s") + " queued — will retry when connection returns."
+      : "";
+    var desc = $("queue-desc");
+    if (desc) desc.textContent = n
+      ? n + " alert" + (n === 1 ? " is" : "s are") + " waiting to be sent. They retry automatically when the app opens or the connection returns."
+      : "No queued alerts. Alerts that cannot be sent are kept here and retried when the app opens or the connection returns.";
+    var btn = $("btn-retry-queue");
+    if (btn) btn.textContent = n ? "Retry queued alerts now (" + n + ")" : "Retry queued alerts now";
+    renderSummary();
+  }
+  function enqueueAlert(opts){
+    alertQueue.push({
+      topic: opts.topic, title: opts.title, body: opts.body,
+      priority: opts.priority, tags: opts.tags, kind: opts.kind || "alert",
+      queuedAt: new Date().toISOString(), attempts: 0
+    });
+    while (alertQueue.length > 20) alertQueue.shift();
+    saveQueue();
+  }
+  function processQueue(manual){
+    var status = $("queue-settings-status");
+    if (queueProcessing) return;
+    if (!alertQueue.length) {
+      if (manual && status) { status.textContent = "No queued alerts."; status.className = "cal-status"; }
+      renderQueue();
+      return;
+    }
+    queueProcessing = true;
+    var item = alertQueue[0];
+    sendNtfy({ topic: item.topic, title: item.title, body: item.body,
+               priority: item.priority, tags: item.tags, kind: item.kind, fromQueue: true },
+      function(ok){
+        queueProcessing = false;
+        if (ok) {
+          alertQueue.shift();
+          saveQueue();
+          logEvent("Phone notification", "Queued alert sent via ntfy to topic " + item.topic, 0, 0, "retry queue");
+          if (status) { status.textContent = "Queued alert sent."; status.className = "cal-status"; }
+          if (alertQueue.length) processQueue(manual);
+        } else {
+          item.attempts = (item.attempts || 0) + 1;
+          saveQueue();
+          if (manual && status) {
+            status.textContent = "Still could not send — check connection. Alert stays queued.";
+            status.className = "cal-status fail";
+          }
+        }
+      });
+  }
+  try {
+    window.addEventListener("online", function(){ processQueue(false); });
+  } catch(e){}
+
+  /* ---------- Sending to ntfy (never throws; done(ok, queued) always fires) ---------- */
   function sendNtfy(opts, done){
     var finished = false;
     function finish(ok){
       if (finished) return;
       finished = true;
-      try { if (done) done(!!ok); } catch(e){}
+      var queued = false;
+      if (!ok && !opts.fromQueue) { enqueueAlert(opts); queued = true; }
+      try { if (done) done(!!ok, queued); } catch(e){}
     }
     var url = "https://ntfy.sh/" + encodeURIComponent(opts.topic);
-    try { setTimeout(function(){ finish(false); }, 12000); } catch(e){}
+    try {
+      if (navigator.onLine === false) { finish(false); return; }
+    } catch(e){}
+    try { setTimeout(function(){ finish(false); }, 8000); } catch(e){}
     try {
       if (window.fetch) {
         var req = {
@@ -597,26 +1038,32 @@
     var outcome = how === "help" ? "Help requested"
                                   : "No response within " + settings.countdown + " seconds";
     var title = (isSim ? "[TEST] " : "") + "EaseLife: possible fall detected";
+    /* Enrich with last known location + battery; refresh both in the
+       background for the next alert. Neither ever blocks this alert. */
+    requestLocation(null);
+    refreshBattery();
     var body = (isSim ? "TEST simulation - not a real fall.\n" : "")
       + "Outcome: " + outcome + "\n"
       + "Time: " + p.at.toLocaleString() + "\n"
       + "Peak acceleration: " + p.peakG.toFixed(2) + " g\n"
       + "Peak rotation: " + Math.round(p.peakGyro) + " deg/s\n"
+      + locationLine() + "\n"
+      + (batteryLine() ? batteryLine() + "\n" : "")
       + "Source: " + p.source;
-    sendNtfy({ topic: topic, title: title, body: body, priority: "5", tags: "warning" },
-      function(ok){
+    sendNtfy({ topic: topic, title: title, body: body, priority: "5", tags: "warning", kind: "fall" },
+      function(ok, queued){
         logEvent("Phone notification",
           ok ? "Sent via ntfy to topic " + topic
-             : "Failed via ntfy to topic " + topic + " - check connection",
+             : "Queued for retry via ntfy to topic " + topic + " - no connection",
           p.peakG, p.peakGyro, p.source);
         var note = $("alert-notify");
         if (note) {
           note.textContent = ok ? "Phone notification sent"
-                                : "Notification failed - check connection";
+            : "No connection — alert queued, will retry automatically";
           note.className = "notify " + (ok ? "ok" : "fail");
         }
         var titleEl = $("alert-title");
-        if (titleEl) titleEl.textContent = ok ? "Alert sent" : "Alert not sent";
+        if (titleEl) titleEl.textContent = ok ? "Alert sent" : "Alert queued";
       });
     return topic;
   }
@@ -737,13 +1184,27 @@
   }
 
   /* ---------- Check-in flow ---------- */
-  var countdownTimer = null, pending = null;
+  var countdownTimer = null, pending = null, pendingFeedback = null;
+  function speakCheckin(){
+    if (!settings.voice) return;
+    try {
+      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance("Are you okay? We noticed a possible fall.");
+      u.rate = 0.95;
+      window.speechSynthesis.speak(u);
+    } catch(e){}
+  }
+  function stopSpeaking(){
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e){}
+  }
   function triggerCheckin(){
     stopSimulation();
     pending = { peakG: det.peakG, peakGyro: det.peakGyro, source: det.source, at: new Date() };
     setStages(4);
     navStack = [];
     show("checkin", "btn-okay");
+    speakCheckin();
     var left = settings.countdown;
     renderCount(left);
     clearInterval(countdownTimer);
@@ -759,13 +1220,16 @@
   }
   function resolveCheckin(how){
     clearInterval(countdownTimer);
+    stopSpeaking();
     var p = pending || {peakG:0, peakGyro:0, source:"sensors", at:new Date()};
     pending = null;
     resetDetector();
     if (how === "okay"){
-      logEvent("Possible fall", "Cancelled — “I’m okay” (false alarm)", p.peakG, p.peakGyro, p.source);
-      show("home", "btn-sensors");
-      setStatus(monitoringLabel(), "Glad you’re okay. Monitoring resumed.", sensorsOn ? "on" : "");
+      /* Ask why, so false alarms can be tuned; the event is logged with
+         the chosen reason (or without one if skipped). */
+      pendingFeedback = p;
+      navStack = [];
+      show("feedback");
     } else {
       var reason = how === "help" ? "“I need help” was selected." : "No response within " + settings.countdown + " seconds.";
       logEvent("Possible fall", how === "help" ? "Help requested — phone alert" : "No response — phone alert",
@@ -779,10 +1243,27 @@
       $("alert-meta").innerHTML =
         "Detected " + p.at.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}) +
         " · Peak " + p.peakG.toFixed(2) + " g · Rotation " + Math.round(p.peakGyro) + "°/s<br>Source: " + esc(p.source) +
+        "<br>" + esc(locationLine()) +
+        (batteryLine() ? "<br>" + esc(batteryLine()) : "") +
         "<br>Phone alerts: ntfy.sh/" + esc(topic);
       show("alert", "btn-alert-done");
     }
   }
+  function resolveFeedback(reason){
+    var p = pendingFeedback || {peakG:0, peakGyro:0, source:"sensors", at:new Date()};
+    pendingFeedback = null;
+    logEvent("Possible fall", "Cancelled — “I’m okay” (false alarm)",
+             p.peakG, p.peakGyro, p.source, reason || null);
+    navStack = [];
+    show("home", "btn-sensors");
+    setStatus(monitoringLabel(),
+      reason ? "Thanks — logged as “" + reason + "”. Monitoring resumed."
+             : "Glad you’re okay. Monitoring resumed.",
+      sensorsOn ? "on" : "");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-reason]"), function(b){
+    b.addEventListener("click", function(){ resolveFeedback(b.getAttribute("data-reason")); });
+  });
   $("btn-okay").addEventListener("click", function(){ resolveCheckin("okay"); });
   $("btn-help").addEventListener("click", function(){ resolveCheckin("help"); });
   $("btn-alert-done").addEventListener("click", function(){
@@ -792,7 +1273,11 @@
 
   /* ---------- Real sensors (DeviceMotion / DeviceOrientation) ---------- */
   var sensorsOn = false, sensorWatchdog = null, gotMotion = false;
-  var baselineVec = null, lastTilt = 0;
+  var calibration = storeGet("easelife-fall-calibration-v1", null);
+  var baselineVec = (calibration && calibration.vec && calibration.vec.length === 3)
+    ? calibration.vec.slice() : null;
+  var lastTilt = 0, lastVec = null;
+  var calibrating = null; /* {samples:[], sum:[x,y,z], endsAt} while calibrating */
 
   function onMotion(e){
     var a = e.accelerationIncludingGravity;
@@ -803,6 +1288,7 @@
     /* Tilt = angle between current gravity vector and the upright baseline
        captured while still, so mounting orientation does not matter. */
     var v = [a.x/mag, a.y/mag, a.z/mag];
+    lastVec = v;
     var r = e.rotationRate || {};
     var gyro = Math.sqrt(Math.pow(r.alpha||0,2) + Math.pow(r.beta||0,2) + Math.pow(r.gamma||0,2));
     if (!baselineVec) baselineVec = v.slice();
@@ -812,6 +1298,12 @@
       for (var i=0;i<3;i++) baselineVec[i] += (v[i]-baselineVec[i]) * 0.03;
       var n = Math.sqrt(baselineVec[0]*baselineVec[0] + baselineVec[1]*baselineVec[1] + baselineVec[2]*baselineVec[2]) || 1;
       baselineVec = baselineVec.map(function(x){ return x/n; });
+    }
+    if (calibrating) {
+      calibrating.sum[0] += v[0]; calibrating.sum[1] += v[1]; calibrating.sum[2] += v[2];
+      calibrating.samples++;
+      updateReadouts({ g: mag/9.81, gyro: gyro, tilt: lastTilt });
+      return; /* no fall detection while calibrating */
     }
     processSample({ g: mag/9.81, gyro: gyro, tilt: lastTilt, source: "glasses sensors" });
   }
@@ -835,23 +1327,29 @@
     } catch(e){ done("denied"); return; }
     done("granted");
   }
-  function startSensors(){
+  function startSensors(done){
     var hasMotion = false;
     try { hasMotion = ("DeviceMotionEvent" in window); } catch(e){}
     if (!hasMotion){
       setStatus("No motion sensor in this browser",
         "DeviceMotion is unavailable here. Use Test simulations, or open this on the glasses.", "warn");
+      if (done) done(false);
       return;
     }
+    if (sensorsOn) { if (done) done(true); return; }
     requestPerm(window.DeviceMotionEvent, function(r1){
     requestPerm(window.DeviceOrientationEvent, function(r2){
       var results = [r1, r2];
       if (results.indexOf("denied") !== -1){
         setStatus("Sensor permission denied",
           "Allow motion access to monitor, or use Test simulations.", "warn");
+        if (done) done(false);
         return;
       }
-      sensorsOn = true; gotMotion = false; baselineVec = null;
+      sensorsOn = true; gotMotion = false;
+      if (!calibration) baselineVec = null; /* keep calibrated upright position */
+      markSetupStep("sensors", true);
+      renderSummary();
       window.addEventListener("devicemotion", onMotion);
       window.addEventListener("deviceorientation", onOrientation);
       $("btn-sensors").innerHTML = "■&nbsp; Stop sensors <span class='hint'>glasses IMU</span>";
@@ -862,17 +1360,77 @@
           setStatus("No sensor data arriving",
             "This browser is not delivering motion events. Try the glasses, or use Test simulations.", "warn");
       }, 3000);
+      if (done) done(true);
     });
     });
   }
   function stopSensors(){
     sensorsOn = false;
+    calibrating = null;
     window.removeEventListener("devicemotion", onMotion);
     window.removeEventListener("deviceorientation", onOrientation);
     clearTimeout(sensorWatchdog);
     $("btn-sensors").innerHTML = "▶&nbsp; Start sensors <span class='hint'>glasses IMU</span>";
     resetDetector();
     setStatus("Sensors off", "Start the glasses sensors, or run a simulation to test the flow.", "");
+    renderSummary();
+  }
+
+  /* ---------- 5-second still calibration ----------
+     Averages the gravity vector while the wearer holds still and stores it
+     as the upright baseline tilt reference on this device. */
+  function setCalStatus(msg, fail){
+    ["cal-status", "setup-cal-status"].forEach(function(id){
+      var el = $(id);
+      if (el) { el.textContent = msg; el.className = "cal-status" + (fail ? " fail" : ""); }
+    });
+  }
+  function renderCalibration(){
+    var desc = $("cal-desc");
+    if (desc) desc.textContent = calibration && calibration.at
+      ? "Calibrated " + new Date(calibration.at).toLocaleString() +
+        ". Recalibrate if the glasses fit changes: wear them, look straight ahead, hold still 5 seconds."
+      : "Wear the glasses, look straight ahead and hold still for 5 seconds to store your upright position.";
+    if (calibration) markSetupStep("calibration", true);
+  }
+  function runCalibration(){
+    if (calibrating) return;
+    stopSimulation();
+    function begin(ok){
+      if (!ok) {
+        setCalStatus("Calibration needs sensor access. Allow motion, then try again.", true);
+        return;
+      }
+      calibrating = { sum: [0,0,0], samples: 0, endsAt: nowMs() + 5000 };
+      resetDetector();
+      var tick = setInterval(function(){
+        if (!calibrating) { clearInterval(tick); return; }
+        var left = Math.ceil((calibrating.endsAt - nowMs()) / 1000);
+        if (left > 0) {
+          setCalStatus("Hold still… " + left + " sec (" + calibrating.samples + " samples)", false);
+          return;
+        }
+        clearInterval(tick);
+        var c = calibrating;
+        calibrating = null;
+        if (c.samples >= 10) {
+          var n = Math.sqrt(c.sum[0]*c.sum[0] + c.sum[1]*c.sum[1] + c.sum[2]*c.sum[2]) || 1;
+          baselineVec = [c.sum[0]/n, c.sum[1]/n, c.sum[2]/n];
+          calibration = { vec: baselineVec, samples: c.samples, at: new Date().toISOString() };
+          storeSet("easelife-fall-calibration-v1", calibration);
+          det.baselineTilt = 0;
+          setCalStatus("Calibrated ✓ Upright position stored (" + c.samples + " samples).", false);
+          logEvent("Calibration", "Upright baseline stored", 1, 0, "glasses sensors");
+          renderCalibration();
+        } else {
+          setCalStatus("No sensor data arrived, so calibration was not saved. " +
+            "This browser may not deliver motion events — try on the glasses.", true);
+        }
+      }, 250);
+      setCalStatus("Hold still… 5 sec", false);
+    }
+    if (sensorsOn) begin(true);
+    else startSensors(begin);
   }
   $("btn-sensors").addEventListener("click", function(){
     stopSimulation();
@@ -951,18 +1509,82 @@
   $("btn-goto-sim").addEventListener("click", function(){ go("sim", "sim-fall"); });
   $("btn-goto-log").addEventListener("click", function(){ renderLog(); go("log"); });
   $("btn-goto-settings").addEventListener("click", function(){ go("settings"); });
+  function openSetup(){
+    var firstOpen = SETUP_STEPS.indexOf(SETUP_STEPS.filter(function(s){ return !setupState.steps[s]; })[0]);
+    setupIndex = firstOpen === -1 ? 0 : firstOpen;
+    renderSetup();
+    go("setup");
+    focusSetupStep();
+  }
+  $("btn-goto-setup").addEventListener("click", openSetup);
+  $("btn-goto-setup2").addEventListener("click", openSetup);
+  $("btn-calibrate-home").addEventListener("click", function(){
+    go("settings", "btn-calibrate");
+    runCalibration();
+  });
+  $("btn-calibrate").addEventListener("click", runCalibration);
+  $("btn-voice-toggle").addEventListener("click", function(){
+    settings.voice = !settings.voice;
+    if (!settings.voice) stopSpeaking();
+    saveSettings();
+  });
+  $("btn-retry-queue").addEventListener("click", function(){ processQueue(true); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function(btn){
+    btn.addEventListener("click", function(){ applyPreset(btn.getAttribute("data-preset")); });
+  });
   Array.prototype.forEach.call(document.querySelectorAll("[data-adjust]"), function(btn){
     btn.addEventListener("click", function(){
       var parts = btn.getAttribute("data-adjust").split(",");
       var key = parts[0], delta = parseFloat(parts[1]);
       settings[key] = clamp(key, Math.round((settings[key] + delta)*10)/10);
+      if (key === "impact" || key === "stillness") settings.preset = "custom";
       saveSettings();
     });
   });
+
+  /* ---------- Setup checklist wiring ---------- */
+  $("setup-sensors-btn").addEventListener("click", function(){
+    startSensors(function(ok){
+      if (!ok) setStatus("Sensor permission needed",
+        "Allow motion access to monitor, or use Test simulations.", "warn");
+    });
+  });
+  $("setup-alerts-done-btn").addEventListener("click", function(){
+    currentTopic();
+    setNotifReady(true);
+    var status = $("setup-ntfy-status");
+    status.textContent = "Marked as subscribed. Send a test to be sure the phone buzzes.";
+    status.className = "ntfy-status";
+  });
+  $("setup-calibrate-btn").addEventListener("click", runCalibration);
+  $("setup-location-btn").addEventListener("click", function(){
+    var status = $("setup-location-status");
+    status.textContent = "Requesting location…";
+    status.className = "cal-status";
+    requestLocation(function(loc){
+      if (loc) {
+        markSetupStep("location", true);
+        status.textContent = "Location ready ✓ Alerts will include a map link.";
+        status.className = "cal-status";
+      } else {
+        status.textContent = "Location not granted. Alerts will still send without a map link.";
+        status.className = "cal-status fail";
+      }
+    });
+  });
+  $("setup-finish-btn").addEventListener("click", finishSetup);
+  $("setup-skip-btn").addEventListener("click", finishSetup);
+  $("setup-prev-btn").addEventListener("click", function(){ showSetupStep(setupIndex - 1); });
+  $("setup-next-btn").addEventListener("click", function(){ showSetupStep(setupIndex + 1); });
   var topicInput = $("ntfy-topic");
   topicInput.addEventListener("input", function(){
     var cleaned = cleanTopic(topicInput.value);
-    if (cleaned) { ntfyTopic = cleaned; persistTopic(); renderTopic(); }
+    if (cleaned && cleaned !== ntfyTopic) {
+      ntfyTopic = cleaned;
+      persistTopic();
+      if (notifReady) setNotifReady(false);
+      renderTopic();
+    }
   });
   topicInput.addEventListener("change", function(){ currentTopic(); });
   topicInput.addEventListener("blur", function(){ currentTopic(); });
@@ -974,37 +1596,65 @@
     }
   });
   var testSending = false;
-  $("btn-test-ntfy").addEventListener("click", function(){
+  function sendTestNotification(statusIds){
     if (testSending) return;
     testSending = true;
     var topic = currentTopic();
-    var status = $("ntfy-status");
-    status.textContent = "Sending test notification…";
-    status.className = "ntfy-status";
+    var statuses = statusIds.map(function(id){ return $(id); }).filter(Boolean);
+    statuses.forEach(function(status){
+      status.textContent = "Sending test notification…";
+      status.className = "ntfy-status";
+    });
     var body = "TEST notification from EaseLife Fall Detection.\n"
       + "Time: " + new Date().toLocaleString() + "\n"
       + "Topic: " + topic + "\n"
+      + locationLine() + "\n"
+      + (batteryLine() ? batteryLine() + "\n" : "")
       + "If you received this, phone alerts are working.";
     sendNtfy({ topic: topic, title: "[TEST] EaseLife: test notification",
-               body: body, priority: "4", tags: "white_check_mark" },
-      function(ok){
+               body: body, priority: "4", tags: "white_check_mark", kind: "test" },
+      function(ok, queued){
         testSending = false;
-        status.textContent = ok ? "Test notification sent. Check your phone."
-                                : "Notification failed - check connection";
-        status.className = "ntfy-status" + (ok ? "" : " fail");
+        if (ok) setNotifReady(true);
+        statuses.forEach(function(status){
+          status.textContent = ok ? "Test notification sent. Check your phone."
+            : "No connection — test queued, will retry automatically.";
+          status.className = "ntfy-status" + (ok ? "" : " fail");
+        });
         logEvent("Phone notification",
           ok ? "Test sent via ntfy to topic " + topic
-             : "Test failed via ntfy to topic " + topic + " - check connection",
+             : "Test queued for retry via ntfy to topic " + topic + " - no connection",
           0, 0, "ntfy test");
       });
+  }
+  $("btn-test-ntfy").addEventListener("click", function(){
+    sendTestNotification(["ntfy-status"]);
+  });
+  $("setup-test-btn").addEventListener("click", function(){
+    sendTestNotification(["setup-ntfy-status", "ntfy-status"]);
   });
   $("btn-reset-settings").addEventListener("click", function(){
-    settings = { impact: DEFAULTS.impact, stillness: DEFAULTS.stillness, countdown: DEFAULTS.countdown }; saveSettings();
+    settings = { impact: DEFAULTS.impact, stillness: DEFAULTS.stillness,
+                 countdown: DEFAULTS.countdown, preset: "medium", voice: settings.voice };
+    saveSettings();
   });
 
+  /* ---------- Boot ---------- */
   renderSettings();
   renderLog();
-  show("home", "btn-sensors");
+  renderSetup();
+  renderCalibration();
+  renderQueue();
+  renderSummary();
+  if (setupState.done) {
+    show("home", "btn-sensors");
+  } else {
+    /* First run: land on the setup checklist (skippable). */
+    show("setup");
+    focusSetupStep();
+  }
+  /* Retry any alerts queued while offline, shortly after opening. */
+  setTimeout(function(){ processQueue(false); }, 1200);
   window.__easelifeBooted = true;
   var errorBox = $("error-box");
   if (errorBox) errorBox.addEventListener("click", function(){ errorBox.style.display = "none"; });
