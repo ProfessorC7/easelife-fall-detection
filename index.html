@@ -181,6 +181,10 @@
   .setting .ntfy-test{margin-top:12px;justify-content:center;text-align:center}
   .ntfy-status{font-size:17px;font-weight:700;color:var(--mint);min-height:24px;margin:10px 0 2px;line-height:1.35;overflow-wrap:anywhere}
   .ntfy-status.fail{color:var(--red)}
+  .version-stamp{font-size:14px;font-weight:700;color:var(--amber);margin:8px 0 0;line-height:1.35}
+  .diag-line{font-size:16px;font-weight:700;line-height:1.45;margin-top:9px;overflow-wrap:anywhere;color:var(--ink)}
+  .diag-line.ok{color:var(--mint)} .diag-line.fail{color:var(--red)} .diag-line.warn{color:var(--amber)}
+  .diag-line.summary{border-top:1.5px solid var(--line);padding-top:9px}
   .setting .desc b{color:var(--ink)}
   .setting .desc .topic-echo{color:var(--mint);font-weight:700;word-break:break-all}
 
@@ -280,7 +284,7 @@
   <section class="screen" id="screen-home" aria-label="Monitoring">
     <div class="brand">
       <h1>Ease<span>Life</span> Fall Detection</h1>
-      <span class="proto">PROTOTYPE</span>
+      <span class="proto">PROTOTYPE · v7</span>
     </div>
 
     <p class="status"><span class="dot" id="status-dot"></span><span id="status-text">Sensors off</span></p>
@@ -453,6 +457,7 @@
   <section class="screen" id="screen-settings" aria-label="Settings" hidden>
     <h2 class="screen-title">Settings</h2>
     <p class="sub">Use ↑ ↓ to move, Enter to select. Saved on this device.</p>
+    <p class="version-stamp">v7 network fix · built 31 Dec 2026</p>
 
     <div class="setting">
       <div class="label">Sensitivity</div>
@@ -475,6 +480,15 @@
       <div class="desc">Alerts are sent to ntfy.sh/<span class="topic-echo" id="ntfy-topic-echo">…</span></div>
       <button class="ntfy-test" id="btn-test-ntfy">Send test notification</button>
       <p class="ntfy-status" id="ntfy-status" role="status"></p>
+    </div>
+
+    <div class="setting">
+      <div class="label">Connection test</div>
+      <div class="desc">If alerts say “queued”, run this on the glasses. It tries, in order: loading this page again, sending a <b>ping</b> to ntfy by fetch, then a <b>ping</b> by image beacon — and shows exactly what each attempt did. Your phone should buzz twice if sending works.</div>
+      <p class="version-stamp">v7 network fix · built 31 Dec 2026</p>
+      <div class="desc" id="diag-online">navigator.onLine: …</div>
+      <button class="ntfy-test" id="btn-test-connection">Test connection</button>
+      <div id="diag-results" role="status" aria-live="polite"></div>
     </div>
 
     <div class="setting">
@@ -541,7 +555,7 @@
   </section>
 
   <footer class="foot" id="foot">
-    <b>↑ ↓</b> move · <b>Enter</b> select · <b>Esc</b> back — Meta Ray-Ban Display is not sold in Ireland yet; development prototype, not a medical device.
+<b>v7 network fix · built 31 Dec 2026</b> — <b>↑ ↓</b> move · <b>Enter</b> select · <b>Esc</b> back. Development prototype, not a medical device.
   </footer>
 </div>
 
@@ -549,6 +563,9 @@
 (function(){
   "use strict";
   var $ = function(id){ return document.getElementById(id); };
+  /* Visible on home + settings so a cached old build is obvious on glasses. */
+  var APP_VERSION = "v7 network fix";
+  var BUILD_DATE = "31 Dec 2026";
   function nowMs(){
     try { if (window.performance && performance.now) return performance.now(); } catch(e){}
     return new Date().getTime();
@@ -894,7 +911,7 @@
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
   $("btn-copy-log").addEventListener("click", function(){
-    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", exportedAt:new Date().toISOString(), settings:settings, sensitivity:presetLabel(), setup:setupState, calibrated:!!calibration, placeLabel:placeLabel, queuedAlerts:alertQueue.length, ntfyTopic:ntfyTopic, events:events}, null, 2);
+    var json = JSON.stringify({app:"EaseLife Fall Detection (prototype)", version:APP_VERSION, built:BUILD_DATE, exportedAt:new Date().toISOString(), settings:settings, sensitivity:presetLabel(), setup:setupState, calibrated:!!calibration, placeLabel:placeLabel, queuedAlerts:alertQueue.length, ntfyTopic:ntfyTopic, events:events}, null, 2);
     function done(ok){ $("log-toast").textContent = ok ? "Log copied as JSON." : "Copy was blocked by the browser."; }
     var clip = null;
     try { clip = navigator.clipboard; } catch(e){}
@@ -1044,7 +1061,7 @@
     var n = alertQueue.length;
     var home = $("queue-status");
     if (home) home.textContent = n
-      ? "⚠ " + n + " phone alert" + (n === 1 ? "" : "s") + " queued — will retry when connection returns."
+      ? "⚠ " + n + " phone alert" + (n === 1 ? "" : "s") + " queued — retrying automatically. If this stays, open Settings → Test connection."
       : "";
     var desc = $("queue-desc");
     if (desc) desc.textContent = n
@@ -1119,14 +1136,23 @@
        2. GET https://ntfy.sh/<topic>/publish?message=...&title=...
           &priority=urgent via fetch in no-cors mode (opaque response:
           resolving means the request was sent, status unreadable).
-       3. The same GET publish URL as an Image beacon, for webviews
-          where fetch itself is broken. ntfy replies with JSON, not an
-          image, so onerror is EXPECTED even when the message was
-          delivered: an error after a plausible round trip while the
-          device reports online is treated as sent-but-unconfirmed,
-          while an instant error / offline report counts as failure.
-     navigator.onLine is NOT trusted up front (the glasses can report
-     offline while tethered); every method is actually tried.
+       3. navigator.sendBeacon POST (text/plain), for webviews where
+          fetch is blocked but beacons are allowed.
+       4. XMLHttpRequest simple POST (text/plain), in case fetch is
+          missing/broken but XHR works.
+       5. The GET publish URL as an Image beacon. ntfy replies with
+          JSON, not an image, so onerror is EXPECTED even when the
+          message was delivered: an error after a plausible round
+          trip (>=100 ms) is treated as sent-but-unconfirmed, while
+          an instant error counts as blocked/failed.
+       6. Hidden form POST into a hidden iframe (classic no-CORS
+          transport) as the last resort.
+     navigator.onLine is NOT trusted (the glasses can report offline
+     while tethered through the phone, which previously made the
+     image-beacon fallback count as failed even when it delivered);
+     every method is actually tried, and the queued message lists
+     each method with its real error. Settings -> Test connection
+     runs the same transports as on-screen diagnostics (v7).
      done(ok, queued, info) always fires; info carries the method used
      and the actual error name/message of each failed attempt. */
   /* ntfy-sender:start (kept self-contained so it can be mock-tested) */
@@ -1234,7 +1260,56 @@
       });
     }
 
-    /* 3) Image beacon to the GET publish URL. */
+    /* 6) Hidden form POST into a hidden iframe: no CORS, no fetch. */
+    function tryFormPost(){
+      var started = Date.now();
+      var settled = false;
+      var frame = null, form = null;
+      function cleanup(){
+        try { if (form && form.parentNode) form.parentNode.removeChild(form); } catch(e){}
+        try { if (frame && frame.parentNode) frame.parentNode.removeChild(frame); } catch(e){}
+      }
+      function settle(ok, err){
+        if (settled) return;
+        settled = true;
+        record("form POST", ok, err);
+        cleanup();
+        if (ok) finish(true, "form-post", "form POST", true);
+        else finish(false);
+      }
+      try {
+        frame = document.createElement("iframe");
+        frame.name = "easelife-ntfy-frame-" + started;
+        frame.style.display = "none";
+        frame.setAttribute("aria-hidden", "true");
+        form = document.createElement("form");
+        form.method = "POST";
+        form.action = postUrl;
+        form.target = frame.name;
+        form.enctype = "text/plain";
+        form.style.display = "none";
+        var field = document.createElement("input");
+        field.type = "hidden";
+        field.name = "message";
+        field.value = fullText;
+        form.appendChild(field);
+        var timer = setTimeout(function(){
+          settle(false, "form POST timed out after 5s");
+        }, 5000);
+        frame.onload = function(){
+          /* Ignore the initial about:blank load; a load after a
+             plausible round trip means ntfy answered in the frame. */
+          if (Date.now() - started < 250) return;
+          clearTimeout(timer);
+          settle(true);
+        };
+        document.body.appendChild(frame);
+        document.body.appendChild(form);
+        form.submit();
+      } catch(e){ settle(false, e); }
+    }
+
+    /* 5) Image beacon to the GET publish URL. */
     function tryBeacon(){
       var started = Date.now();
       var settled = false;
@@ -1243,7 +1318,7 @@
         settled = true;
         record("image beacon", ok, err);
         if (ok) finish(true, "image-beacon", "image beacon", unconfirmed);
-        else finish(false);
+        else tryFormPost();
       }
       var img;
       try { img = new Image(); }
@@ -1251,8 +1326,8 @@
       /* Keep a reference so the request is not garbage-collected mid-flight. */
       try { window.__easelifeBeaconImg = img; } catch(e){}
       var timer = setTimeout(function(){
-        settle(false, "image beacon timed out after 6s");
-      }, 6000);
+        settle(false, "image beacon timed out after 5s");
+      }, 5000);
       img.onload = function(){
         clearTimeout(timer);
         settle(true, null, false);
@@ -1260,19 +1335,67 @@
       img.onerror = function(){
         clearTimeout(timer);
         var elapsed = Date.now() - started;
-        var online = true;
-        try { online = navigator.onLine !== false; } catch(e){}
-        if (online && elapsed >= 300) {
+        var online = "?";
+        try { online = String(navigator.onLine); } catch(e){}
+        if (elapsed >= 100) {
           /* ntfy answered with JSON, which is not a decodable image:
-             this error most likely means the publish WAS delivered. */
+             this error most likely means the publish WAS delivered.
+             navigator.onLine is deliberately NOT consulted: glasses
+             tethered via phone can report offline while sending fine. */
           settle(true, null, true);
         } else {
-          settle(false, "image beacon error after " + elapsed + "ms" +
-                 (online ? "" : " (device reports offline)"));
+          settle(false, "image beacon error after only " + elapsed +
+                 "ms (blocked instantly; navigator.onLine=" + online + ")");
         }
       };
       try { img.src = getUrl; }
       catch(e){ clearTimeout(timer); settle(false, e); }
+    }
+
+    /* 4) XMLHttpRequest simple POST (text/plain, no preflight). */
+    function tryXhr(){
+      var settled = false;
+      function settle(ok, err, unconfirmed){
+        if (settled) return;
+        settled = true;
+        record("XHR POST", ok, err);
+        if (ok) finish(true, "xhr-post", "XHR POST", unconfirmed);
+        else tryBeacon();
+      }
+      var xhr;
+      try { xhr = new XMLHttpRequest(); }
+      catch(e){ settle(false, "XMLHttpRequest unavailable: " + ntfyErrorText(e)); return; }
+      try {
+        xhr.open("POST", postUrl, true);
+        try { xhr.setRequestHeader("Content-Type", "text/plain;charset=UTF-8"); } catch(e){}
+        try { xhr.timeout = 5000; } catch(e){}
+        xhr.onload = function(){
+          var status = 0;
+          try { status = xhr.status; } catch(e){}
+          if (status >= 200 && status < 300) settle(true, null, false);
+          else if (status === 0) settle(true, null, true);
+          else settle(false, "HTTP " + status);
+        };
+        xhr.onerror = function(){ settle(false, "XHR network/CORS error"); };
+        xhr.ontimeout = function(){ settle(false, "XHR timed out after 5s"); };
+        xhr.send(fullText);
+      } catch(e){ settle(false, e); }
+    }
+
+    /* 3) navigator.sendBeacon POST (text/plain Blob). */
+    function trySendBeacon(){
+      var sent = false, err = null;
+      try {
+        if (!navigator.sendBeacon) throw new Error("sendBeacon unavailable in this webview");
+        var payload = fullText;
+        try { payload = new Blob([fullText], { type: "text/plain;charset=UTF-8" }); }
+        catch(e){ payload = fullText; }
+        sent = navigator.sendBeacon(postUrl, payload);
+        if (!sent) err = "sendBeacon returned false (browser refused to queue it)";
+      } catch(e){ err = e; }
+      record("sendBeacon", !!sent, err);
+      if (sent) finish(true, "send-beacon", "sendBeacon", true);
+      else tryXhr();
     }
 
     /* 2) GET publish via fetch no-cors (opaque: resolve = sent). */
@@ -1282,7 +1405,7 @@
         function(ok, err){
           record("GET publish", ok, err);
           if (ok) finish(true, "get-publish", "GET publish", true);
-          else tryBeacon();
+          else trySendBeacon();
         });
     }
 
@@ -1344,16 +1467,17 @@
           ok ? "Sent via ntfy (" + ((info && info.methodLabel) || "unknown method") +
                (info && info.unconfirmed ? ", unconfirmed" : "") + ") to topic " + topic +
                (info && info.errorSummary ? ". Earlier attempts: " + info.errorSummary : "")
-             : "Queued for retry via ntfy to topic " + topic + " - " +
-               ((info && info.errorSummary) || "no connection"),
+             : "Queued for retry via ntfy to topic " + topic + " - all methods failed: " +
+               ((info && info.errorSummary) || "unknown error"),
           p.peakG, p.peakGyro, p.source);
         var note = $("alert-notify");
         if (note) {
           note.textContent = ok
             ? "Phone notification sent via " + ((info && info.methodLabel) || "ntfy") +
               (info && info.unconfirmed ? " (unconfirmed — check phone)" : "")
-            : "No connection — alert queued, will retry automatically. " +
-              ((info && info.error) || "");
+            : "Alert queued — every sending method failed: " +
+              ((info && info.errorSummary) || "unknown error") +
+              ". Will retry automatically. Run Settings → Test connection to see why.";
           note.className = "notify " + (ok ? "ok" : "fail");
         }
         var titleEl = $("alert-title");
@@ -2061,7 +2185,7 @@
       status.textContent = "Sending test notification…";
       status.className = "ntfy-status";
     });
-    var body = "TEST notification from EaseLife Fall Detection.\n"
+    var body = "TEST notification from EaseLife Fall Detection (" + APP_VERSION + ").\n"
       + "Time: " + new Date().toLocaleString() + "\n"
       + "Topic: " + topic + "\n"
       + locationLine() + "\n"
@@ -2076,16 +2200,17 @@
           status.textContent = ok
             ? "Test notification sent via " + ((info && info.methodLabel) || "ntfy") +
               (info && info.unconfirmed ? " (unconfirmed)" : "") + ". Check your phone."
-            : "No connection — test queued, will retry automatically. " +
-              ((info && info.error) || "");
+            : "Test queued — every sending method failed: " +
+              ((info && info.errorSummary) || "unknown error") +
+              ". Run Test connection below to see why.";
           status.className = "ntfy-status" + (ok ? "" : " fail");
         });
         logEvent("Phone notification",
           ok ? "Test sent via ntfy (" + ((info && info.methodLabel) || "unknown method") +
                (info && info.unconfirmed ? ", unconfirmed" : "") + ") to topic " + topic +
                (info && info.errorSummary ? ". Earlier attempts: " + info.errorSummary : "")
-             : "Test queued for retry via ntfy to topic " + topic + " - " +
-               ((info && info.errorSummary) || "no connection"),
+             : "Test queued for retry via ntfy to topic " + topic + " - all methods failed: " +
+               ((info && info.errorSummary) || "unknown error"),
           0, 0, "ntfy test");
       });
   }
@@ -2095,6 +2220,224 @@
   $("setup-test-btn").addEventListener("click", function(){
     sendTestNotification(["setup-ntfy-status", "ntfy-status"]);
   });
+
+  /* ---------- Connection diagnostics (Settings -> Test connection) ----------
+     Proves, on the glasses themselves, whether external sending is
+     blocked: (1) same-origin fetch of this page, (2) ntfy publish ping
+     via fetch no-cors, (3) ntfy publish ping via Image beacon. Each
+     result/error is shown on screen; the two pings are labelled so the
+     phone buzzes say which transport actually delivered. */
+  function renderOnlineStatus(){
+    var el = $("diag-online");
+    if (!el) return;
+    var online = "unknown";
+    try { online = navigator.onLine ? "online (true)" : "offline (false)"; } catch(e){}
+    el.textContent = "navigator.onLine: " + online +
+      " · fetch: " + (window.fetch ? "yes" : "NO") +
+      " · sendBeacon: " + (navigator.sendBeacon ? "yes" : "no") +
+      " · XHR: " + (window.XMLHttpRequest ? "yes" : "NO");
+  }
+  try {
+    window.addEventListener("online", renderOnlineStatus);
+    window.addEventListener("offline", renderOnlineStatus);
+  } catch(e){}
+  renderOnlineStatus();
+
+  var diagRunning = false;
+  function runConnectionDiagnostics(){
+    if (diagRunning) return;
+    diagRunning = true;
+    var btn = $("btn-test-connection");
+    var box = $("diag-results");
+    var topic = currentTopic();
+    renderOnlineStatus();
+    if (btn) { btn.disabled = true; btn.textContent = "Testing…"; }
+    var lines = [];
+    function render(){
+      if (!box) return;
+      box.innerHTML = lines.map(function(l){
+        return '<div class="diag-line ' + l.cls + '">' + esc(l.text) + "</div>";
+      }).join("");
+    }
+    function line(text, cls){ lines.push({ text: text, cls: cls || "" }); render(); }
+    function replaceLast(text, cls){
+      lines[lines.length - 1] = { text: text, cls: cls || "" };
+      render();
+    }
+    var online = "unknown";
+    try { online = String(navigator.onLine); } catch(e){}
+    line(APP_VERSION + " · built " + BUILD_DATE + " · topic " + topic +
+         " · navigator.onLine=" + online, "warn");
+
+    function diagFetch(url, req, cb){
+      var started = Date.now(), settled = false;
+      function settle(ok, detail){
+        if (settled) return;
+        settled = true;
+        cb(ok, detail, Date.now() - started);
+      }
+      if (!window.fetch) { settle(false, "fetch unavailable in this webview"); return; }
+      var timer = null;
+      try {
+        if (window.AbortController) {
+          var controller = new AbortController();
+          req.signal = controller.signal;
+          timer = setTimeout(function(){
+            try { controller.abort(); } catch(e){}
+            settle(false, "timed out after 6s");
+          }, 6000);
+        } else {
+          timer = setTimeout(function(){ settle(false, "timed out after 6s"); }, 6000);
+        }
+      } catch(e){}
+      var p;
+      try { p = window.fetch(url, req); }
+      catch(e){ if (timer) clearTimeout(timer); settle(false, ntfyErrorText(e)); return; }
+      if (!p || typeof p.then !== "function") {
+        if (timer) clearTimeout(timer);
+        settle(false, "fetch returned no promise");
+        return;
+      }
+      p.then(function(res){
+        if (timer) clearTimeout(timer);
+        var status = res && typeof res.status === "number" ? res.status : "?";
+        if (res && res.ok === false) settle(false, "HTTP " + status);
+        else settle(true, "HTTP " + status);
+      }, function(err){
+        if (timer) clearTimeout(timer);
+        settle(false, ntfyErrorText(err));
+      });
+    }
+
+    var results = {};
+    function finishDiag(){
+      diagRunning = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Test connection";
+        try { btn.focus({preventScroll:true}); } catch(e){ try { btn.focus(); } catch(e2){} }
+      }
+      var summary, cls;
+      if (results.ntfyFetch || results.beacon) {
+        summary = "Sending to ntfy works from here. If the phone did not buzz for the pings, " +
+          "the phone subscription topic does not match " + topic + " exactly, or ntfy " +
+          "notifications are blocked on the phone.";
+        cls = "ok";
+      } else if (results.sameOrigin) {
+        summary = "This page can reload itself, but every request to ntfy.sh failed: the " +
+          "glasses webview appears to BLOCK external requests, so alerts cannot leave the " +
+          "glasses from this web app. Check the glasses are connected in the Meta AI app " +
+          "and the phone has internet, then test again.";
+        cls = "fail";
+      } else {
+        summary = "Even reloading this page failed from inside the app: no usable network " +
+          "in the glasses webview right now. Check the glasses connection in the Meta AI " +
+          "app and the phone internet, close and reopen the app, then test again.";
+        cls = "fail";
+      }
+      lines.push({ text: summary, cls: cls + " summary" });
+      render();
+      logEvent("Connection test",
+        APP_VERSION + " · same-origin " + (results.sameOrigin ? "OK" : "FAILED") +
+        " · ntfy fetch " + (results.ntfyFetch ? "OK" : "FAILED") +
+        " · image beacon " + (results.beacon ? "likely delivered" : "FAILED") +
+        " · navigator.onLine=" + online + " · topic " + topic,
+        0, 0, "diagnostics");
+    }
+
+    /* 3) Image beacon ping to ntfy publish. */
+    function stepBeacon(){
+      line("3 · Image beacon ping to ntfy…", "warn");
+      var url = "https://ntfy.sh/" + encodeURIComponent(topic) +
+        "/publish?message=" + encodeURIComponent("ping (image beacon) - EaseLife " + APP_VERSION) +
+        "&title=" + encodeURIComponent("[TEST] EaseLife connection ping") + "&priority=default";
+      var started = Date.now(), settled = false;
+      var img;
+      try { img = new Image(); }
+      catch(e){
+        results.beacon = false;
+        replaceLast("3 · Image beacon: FAILED — " + ntfyErrorText(e), "fail");
+        finishDiag();
+        return;
+      }
+      try { window.__easelifeDiagImg = img; } catch(e){}
+      var timer = setTimeout(function(){
+        if (settled) return;
+        settled = true;
+        results.beacon = false;
+        replaceLast("3 · Image beacon: FAILED — timed out after 6s, no answer from ntfy.sh.", "fail");
+        finishDiag();
+      }, 6000);
+      img.onload = function(){
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        results.beacon = true;
+        replaceLast("3 · Image beacon: loaded in " + (Date.now() - started) +
+          "ms. Phone should buzz “ping (image beacon)”.", "ok");
+        finishDiag();
+      };
+      img.onerror = function(){
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        var elapsed = Date.now() - started;
+        if (elapsed >= 100) {
+          results.beacon = true;
+          replaceLast("3 · Image beacon: error after " + elapsed + "ms — expected, ntfy " +
+            "replies with JSON, not an image, so the ping most likely WAS delivered. " +
+            "Check the phone for “ping (image beacon)”.", "ok");
+        } else {
+          results.beacon = false;
+          replaceLast("3 · Image beacon: FAILED — blocked instantly after only " + elapsed +
+            "ms, before any network round trip.", "fail");
+        }
+        finishDiag();
+      };
+      try { img.src = url; }
+      catch(e){
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          results.beacon = false;
+          replaceLast("3 · Image beacon: FAILED — " + ntfyErrorText(e), "fail");
+          finishDiag();
+        }
+      }
+    }
+
+    /* 2) ntfy publish ping via fetch no-cors. */
+    function stepNtfyFetch(){
+      line("2 · ntfy ping by fetch (no-cors)…", "warn");
+      var url = "https://ntfy.sh/" + encodeURIComponent(topic) +
+        "/publish?message=" + encodeURIComponent("ping (fetch) - EaseLife " + APP_VERSION) +
+        "&title=" + encodeURIComponent("[TEST] EaseLife connection ping") + "&priority=default";
+      diagFetch(url, { method: "GET", mode: "no-cors" }, function(ok, detail, ms){
+        results.ntfyFetch = ok;
+        if (ok) {
+          replaceLast("2 · ntfy fetch: sent in " + ms + "ms (opaque response, status " +
+            "hidden). Phone should buzz “ping (fetch)”.", "ok");
+        } else {
+          replaceLast("2 · ntfy fetch: FAILED after " + ms + "ms — " + detail, "fail");
+        }
+        stepBeacon();
+      });
+    }
+
+    /* 1) Same-origin fetch of this page (cache-busted). */
+    line("1 · Reloading this page (same-origin fetch)…", "warn");
+    diagFetch("./?easelife-diag=" + Date.now(), { method: "GET", cache: "no-store" },
+      function(ok, detail, ms){
+        results.sameOrigin = ok;
+        if (ok) {
+          replaceLast("1 · Same-origin fetch: OK (" + detail + ") in " + ms + "ms.", "ok");
+        } else {
+          replaceLast("1 · Same-origin fetch: FAILED after " + ms + "ms — " + detail, "fail");
+        }
+        stepNtfyFetch();
+      });
+  }
+  $("btn-test-connection").addEventListener("click", runConnectionDiagnostics);
   $("btn-reset-settings").addEventListener("click", function(){
     settings = { impact: DEFAULTS.impact, stillness: DEFAULTS.stillness,
                  countdown: DEFAULTS.countdown, preset: "medium", voice: settings.voice };
